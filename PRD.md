@@ -1,0 +1,82 @@
+# MindCare PRD v1 (draft, pending confirmation)
+
+Status: DRAFT. Items marked [CONFIRM] need Adnan's sign-off before build.
+
+## 1. Goal
+Connect Indian clients with verified mental health professionals via pre-booked video and chat sessions, matched by language, specialty and availability.
+
+## 2. Users and logins
+Three separate logins, separate permissions:
+- Client: sign up, find doctors, book, pay, join sessions, chat, leave reviews, manage repeat-doctor preference.
+- Doctor: onboard, upload credentials, set availability, set languages, set fees, run sessions, write private notes.
+- Admin: verify doctors, manage platform settings and rates, view operations data. Cannot read clinical notes or chat content.
+
+## 3. Scope v1
+In:
+- Doctor onboarding with document upload and manual admin verification.
+- Doctor profile: name, qualification, registration number and body (RCI or state medical council), specialties, languages, fees, availability, photo, short bio.
+- Client search and filters: language, specialty, gender preference, price, availability.
+- Pre-booking only, with a 1-hour minimum lead time.
+- Session types: video and chat.
+- Payments via Razorpay. Platform commission on each completed session.
+- Cancellation policy with fees (see section 5).
+- Repeat-doctor preference: client can mark a doctor as "my doctor" and book them first.
+- Session reminders: in-app, email, and SMS. Google Calendar event for the doctor with no patient details.
+- In-session video with managed SDK. Chat stored encrypted.
+- Doctor clinical notes: private to the doctor and the client's care record. Encrypted at field level.
+- Reviews and ratings visible to all clients.
+- Crisis banner and helpline on every session and booking screen.
+- Admin dashboard (see section 6).
+
+Out of v1:
+- Audio-only calls. Instant booking. Prescriptions. Insurance. Group sessions. AI features. Languages beyond the list in section 4. Non-India clients.
+
+## 4. Languages
+Launch list [CONFIRM: Urdu is requested but not on Mannasukh's list of 10; suggest keeping Urdu and adding Telugu, Marathi, Bengali, Gujarati and Punjabi for parity]:
+English, Hindi, Malayalam, Tamil, Kannada, Urdu.
+Matching rule: client-selected language must be in doctor's language list. If zero doctors match, show a clear message and offer to notify when one joins. Do not show mismatches.
+
+## 5. Money
+- Commission: 15% of session fee, platform-retained. Benchmark: Mannasukh states therapists keep 85%. [CONFIRM]
+- Default fees (editable in admin, floor and ceiling set by admin):
+  - Video session, 50 min: default ₹599. Floor ₹399, ceiling ₹2,000. [CONFIRM]
+  - Chat session, 50 min: default ₹399. Floor ₹299, ceiling ₹1,500. [CONFIRM]
+- Cancellation policy [CONFIRM all]:
+  - More than 24 hours before: free.
+  - 1 to 24 hours before: 50% fee.
+  - Less than 1 hour before or no-show: 100% fee.
+  - Doctor cancellation: full refund plus priority rebooking.
+- Payouts: weekly to doctor bank accounts after KYC. Refunds through Razorpay.
+- Razorpay Route splits the payment at capture time.
+
+## 6. Admin dashboard (must not need a developer for daily work)
+- Doctor verification queue: view documents, register lookup link, approve, reject with reason, request re-upload.
+- Doctor management: suspend, reinstate, edit fees within floor and ceiling, edit commission rate, edit languages.
+- Client management: search, view account and booking history. No notes or chat access.
+- Sessions: list, status, refunds, cancellation fee overrides with reason.
+- Settings: commission rate, fee floor and ceiling, cancellation percentages, lead time, languages list, specialties list. All editable with audit log.
+- Payouts and reports: payouts due, completed sessions, revenue, refunds.
+- Audit log: every admin action recorded with who, when, what.
+
+## 7. Verification
+Manual in v1. Admin checks the registration number against the RCI register (psychologists) or the NMC or state medical council register (psychiatrists), and reviews uploaded documents. Automated checks are a v2 item.
+
+## 8. Safety
+- Crisis banner with helplines (Tele-MANAS 14416, iCall 9152987821, Vandrevala 1860-2662-345, AASRA 16000, emergency 112). Verify numbers before launch.
+- Platform disclaimer: not for emergencies.
+- Session timer with a 5-minute warning before end (requested by Mannasukh user feedback).
+- Minors: allowed only with guardian consent. [CONFIRM the consent flow and age cut-off, default under 18.]
+
+## 9. Privacy and security
+- Field-level encryption for notes and chat, keys not accessible to the admin role.
+- Mandatory MFA for doctors and admins.
+- Argon2 password hashing, login rate limits, session expiry.
+- Audit logs for all access to patient data.
+- DPDP Act 2023 compliance: consent records, data access and deletion requests, breach response plan. Get a lawyer to review before launch.
+
+## 10. Open questions
+- Cancellation numbers in section 5 [CONFIRM].
+- Languages list in section 4 [CONFIRM].
+- Minor consent flow [CONFIRM].
+- Video SDK choice: Daily.co or 100ms, after pricing check.
+- Partnership firm's suitability for telemedicine fees: CLEARED by a CA (Adnan's confirmation, 2026-11-27). Keep the CA's written opinion on file.

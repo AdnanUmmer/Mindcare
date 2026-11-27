@@ -62,3 +62,13 @@ Lint and format: `ruff check .` and `black .`
 | `GET catalog/languages/`, `GET catalog/specialties/` | any verified user |
 | `GET/PATCH doctor/profile/`, `POST doctor/profile/submit/`, `GET/POST doctor/documents/`, `DELETE doctor/documents/<id>/` | doctor |
 | `GET admin/doctors/?status=`, `GET admin/doctors/<id>/`, `GET admin/doctors/<id>/documents/<doc>/file/`, `POST admin/doctors/<id>/{approve,reject,request-reupload,suspend,reinstate}/` | admin |
+| `GET/POST doctor/availability/rules/`, `PATCH/DELETE doctor/availability/rules/<id>/`, `GET/POST doctor/availability/exceptions/`, `DELETE doctor/availability/exceptions/<id>/` | doctor |
+| `GET/PATCH client/profile/`, `GET/POST client/language-alerts/`, `DELETE client/language-alerts/<id>/` | client |
+| `POST doctors/search/` (filters in the body, never in the URL), `GET doctors/<id>/`, `GET doctors/<id>/slots/?session_type=&from=&days=`, `GET doctors/<id>/photo/` | client |
+
+## Scheduling assumptions (Milestone 3) [CONFIRM]
+
+- All times are India time (Asia/Kolkata).
+- 50-minute sessions on a 60-minute grid (10-minute break). Clients see up to 28 days ahead.
+- Slots inside the lead time (60 min) are hidden. Booked slots will be subtracted once
+  bookings exist (`scheduling.services.busy_ranges`).

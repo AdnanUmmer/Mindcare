@@ -35,6 +35,8 @@ INSTALLED_APPS = [
     "apps.catalog",
     "apps.accounts",
     "apps.doctors",
+    "apps.scheduling",
+    "apps.clients",
 ]
 
 MIDDLEWARE = [

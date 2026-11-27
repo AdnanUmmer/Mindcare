@@ -29,6 +29,7 @@ from .models import (
 )
 from .models import VerificationAction as A
 from .models import VerificationStatus as S
+from .signals import doctor_approved
 
 
 class TransitionError(Exception):
@@ -133,6 +134,8 @@ def transition(
             target=profile,
             metadata={"from_status": from_status, "to_status": to_status},
         )
+        if action == A.APPROVE:
+            doctor_approved.send(sender=DoctorProfile, profile=profile)
     return profile
 
 

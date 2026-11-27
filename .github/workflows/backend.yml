@@ -1,0 +1,39 @@
+name: backend
+
+on:
+  push:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["backend/**", ".github/workflows/backend.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: mindcare
+          POSTGRES_PASSWORD: mindcare
+          POSTGRES_DB: mindcare
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U mindcare" --health-interval 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      TEST_DATABASE_URL: postgres://mindcare:mindcare@localhost:5432/mindcare
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements/base.txt pytest pytest-django black ruff
+      - run: ruff check .
+      - run: black --check .
+      - run: python manage.py makemigrations --check --dry-run --settings=config.settings.test
+      - run: pytest

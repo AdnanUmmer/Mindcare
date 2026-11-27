@@ -1,0 +1,7 @@
+-r base.txt
+pytest>=8
+pytest-django>=4.9
+black>=24
+ruff>=0.6
+# Embedded Postgres for local tests when Docker isn't available (dev only).
+pgserver>=0.1.4

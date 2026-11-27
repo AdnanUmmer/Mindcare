@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+from django.conf import settings
+from django.db import models
+
+
+class Language(models.Model):
+    code = models.SlugField(max_length=16, unique=True)  # ISO 639-1 where one exists
+    name = models.CharField(max_length=64, unique=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ["sort_order", "name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Specialty(models.Model):
+    slug = models.SlugField(max_length=64, unique=True)
+    name = models.CharField(max_length=128, unique=True)
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name_plural = "specialties"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class PlatformSettings(models.Model):
+    """Versioned platform settings. Never edited in place: add a new version.
+
+    Money is in paise, rates in basis points (1500 = 15%).
+    """
+
+    version = models.PositiveIntegerField(unique=True)
+    effective_from = models.DateTimeField()
+    commission_bps = models.PositiveIntegerField()
+    video_fee_floor_paise = models.PositiveIntegerField()
+    video_fee_ceiling_paise = models.PositiveIntegerField()
+    video_fee_default_paise = models.PositiveIntegerField()
+    chat_fee_floor_paise = models.PositiveIntegerField()
+    chat_fee_ceiling_paise = models.PositiveIntegerField()
+    chat_fee_default_paise = models.PositiveIntegerField()
+    lead_time_minutes = models.PositiveIntegerField()
+    session_minutes = models.PositiveIntegerField()
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-version"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(video_fee_floor_paise__lte=models.F("video_fee_ceiling_paise")),
+                name="video_floor_lte_ceiling",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(chat_fee_floor_paise__lte=models.F("chat_fee_ceiling_paise")),
+                name="chat_floor_lte_ceiling",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(commission_bps__lte=10000), name="commission_lte_100pct"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Settings v{self.version}"
+
+    @classmethod
+    def current(cls) -> PlatformSettings:
+        from django.utils import timezone
+
+        found = cls.objects.filter(effective_from__lte=timezone.now()).order_by("-version").first()
+        if found is None:
+            raise RuntimeError("No platform settings configured")
+        return found

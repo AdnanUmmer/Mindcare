@@ -16,5 +16,6 @@ admin_urlpatterns = [
         "doctors/<uuid:doctor_id>/documents/<uuid:doc_id>/file/",
         views.AdminDocumentFileView.as_view(),
     ),
+    path("doctors/<uuid:doctor_id>/practice/", views.AdminDoctorPracticeView.as_view()),
     path("doctors/<uuid:doctor_id>/<slug:action>/", views.AdminDoctorActionView.as_view()),
 ]

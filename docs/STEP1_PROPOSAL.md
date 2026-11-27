@@ -215,3 +215,29 @@ Not blocking Step 2, needed later:
 6. Clinical note visibility: can the client read their doctor's notes ("care record")? Can a new doctor see a previous doctor's notes? (My default: author-only, client via DPDP access request, no cross-doctor sharing.)
 7. Review moderation: can admin hide abusive reviews?
 8. PRD [CONFIRM] items: languages, cancellation numbers, minor consent flow.
+
+---
+
+## 5. Build log and new open questions (2026-11-28)
+
+Built: Step 2 (auth, roles, MFA, doctor onboarding), M3 (availability, client profile,
+search), M4 (admin settings, catalog, doctor management, client accounts, audit log).
+Not started, per instructions: video, chat, payments. Blocked: bookings (need payments),
+reviews (need completed sessions), reminders (need email/SMS providers), frontend
+(Node.js is not installed on this machine).
+
+Assumptions I made that need sign-off:
+9. **Under-18s are blocked at signup** until the guardian-consent flow is defined. The error
+   message points to Tele-MANAS 14416.
+10. **"Reject" is final.** "Request re-upload" is the path for fixable problems.
+11. **Doctors are notified of decisions in-app only** (status + reason) until an email
+    provider is chosen.
+12. **Slots:** 50-minute sessions on a 60-minute grid (10-minute break), visible up to 28 days
+    ahead, all in IST.
+13. **Search requires sign-in as a client.** No public browsing of doctors. Should a logged-out
+    visitor be able to browse?
+14. **Specialties list is empty.** Admin can add them, but what's the launch list?
+15. **Language alerts** are matched when a doctor is approved, and shown in-app. Delivery by
+    email/SMS waits for providers.
+16. **Admin can see client email/phone** in client management ("view account", PRD §6). Doctors
+    and clients never see each other's.

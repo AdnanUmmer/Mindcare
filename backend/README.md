@@ -65,6 +65,7 @@ Lint and format: `ruff check .` and `black .`
 | `GET/POST doctor/availability/rules/`, `PATCH/DELETE doctor/availability/rules/<id>/`, `GET/POST doctor/availability/exceptions/`, `DELETE doctor/availability/exceptions/<id>/` | doctor |
 | `GET/PATCH client/profile/`, `GET/POST client/language-alerts/`, `DELETE client/language-alerts/<id>/` | client |
 | `POST doctors/search/` (filters in the body, never in the URL), `GET doctors/<id>/`, `GET doctors/<id>/slots/?session_type=&from=&days=`, `GET doctors/<id>/photo/` | client |
+| `GET/POST admin/settings/`, `GET/POST admin/cancellation-rules/` (POST creates a new version), `GET/POST admin/languages/`, `PATCH admin/languages/<code>/`, `GET/POST admin/specialties/`, `PATCH admin/specialties/<slug>/`, `PATCH admin/doctors/<id>/practice/`, `POST admin/clients/search/`, `GET admin/clients/<id>/`, `GET admin/audit-log/?action=&actor=&target_id=&before_seq=&limit=` | admin |
 
 ## Scheduling assumptions (Milestone 3) [CONFIRM]
 

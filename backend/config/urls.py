@@ -1,7 +1,24 @@
 from django.urls import include, path
 
+from apps.accounts import admin_views as account_admin
+from apps.audit.views import AuditLogView
+from apps.catalog import admin_views as catalog_admin
 from apps.clients.urls import client_urlpatterns, directory_urlpatterns
-from apps.doctors.urls import admin_urlpatterns, doctor_urlpatterns
+from apps.doctors.urls import admin_urlpatterns as doctor_admin_urlpatterns
+from apps.doctors.urls import doctor_urlpatterns
+
+admin_urlpatterns = [
+    *doctor_admin_urlpatterns,
+    path("settings/", catalog_admin.PlatformSettingsView.as_view()),
+    path("cancellation-rules/", catalog_admin.CancellationRuleView.as_view()),
+    path("languages/", catalog_admin.LanguageListView.as_view()),
+    path("languages/<slug:key>/", catalog_admin.LanguageDetailView.as_view()),
+    path("specialties/", catalog_admin.SpecialtyListView.as_view()),
+    path("specialties/<slug:key>/", catalog_admin.SpecialtyDetailView.as_view()),
+    path("clients/search/", account_admin.ClientSearchView.as_view()),
+    path("clients/<uuid:user_id>/", account_admin.ClientDetailView.as_view()),
+    path("audit-log/", AuditLogView.as_view()),
+]
 
 # Note: no django.contrib.admin. The admin dashboard is the Next.js app over
 # these role-checked endpoints.

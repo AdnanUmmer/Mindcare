@@ -19,6 +19,7 @@ from .models import DoctorDocument, DoctorProfile, VerificationAction, Verificat
 from .serializers import (
     AdminDoctorDetailSerializer,
     AdminDoctorListSerializer,
+    AdminPracticeSerializer,
     DoctorProfileSerializer,
     DocumentSerializer,
     DocumentUploadSerializer,
@@ -206,4 +207,25 @@ class AdminDoctorActionView(APIView):
             return Response({"reason": [str(exc)]}, status=400)
         except services.TransitionError as exc:
             return _conflict(exc)
+        return Response(AdminDoctorDetailSerializer(profile).data)
+
+
+class AdminDoctorPracticeView(APIView):
+    """Admin edits a doctor's fees, commission override and languages."""
+
+    permission_classes = [IsAdmin]
+
+    def patch(self, request: Request, doctor_id: str) -> Response:
+        profile = DoctorProfile.objects.filter(pk=doctor_id).first()
+        if profile is None:
+            raise Http404
+        serializer = AdminPracticeSerializer(profile, data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.save()
+        audit(
+            "doctor.admin_update",
+            request=request,
+            target=profile,
+            metadata={"fields_changed": sorted(serializer.validated_data.keys())},
+        )
         return Response(AdminDoctorDetailSerializer(profile).data)

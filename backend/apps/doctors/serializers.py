@@ -22,6 +22,50 @@ def _rupees(paise: int) -> str:
     return f"₹{paise / 100:,.0f}"
 
 
+def fee_limits() -> dict[str, tuple[int, int]]:
+    s = PlatformSettings.current()
+    return {
+        "fee_video_paise": (s.video_fee_floor_paise, s.video_fee_ceiling_paise),
+        "fee_chat_paise": (s.chat_fee_floor_paise, s.chat_fee_ceiling_paise),
+    }
+
+
+def fee_errors(attrs: dict[str, Any]) -> dict[str, str]:
+    """Fees must sit within the admin-set floor and ceiling (PRD §5)."""
+    errors: dict[str, str] = {}
+    for field, (floor, ceiling) in fee_limits().items():
+        value = attrs.get(field)
+        if value is not None and not floor <= value <= ceiling:
+            errors[field] = f"Fee must be between {_rupees(floor)} and {_rupees(ceiling)}."
+    return errors
+
+
+class AdminPracticeSerializer(serializers.ModelSerializer):
+    """PRD §6: admins edit fees (within limits), commission and languages. Nothing else."""
+
+    languages = serializers.SlugRelatedField(
+        many=True,
+        slug_field="code",
+        queryset=Language.objects.filter(is_active=True),
+        required=False,
+    )
+    fee_video_paise = serializers.IntegerField(required=False, allow_null=True)
+    fee_chat_paise = serializers.IntegerField(required=False, allow_null=True)
+    commission_bps_override = serializers.IntegerField(
+        required=False, allow_null=True, min_value=0, max_value=10000
+    )
+
+    class Meta:
+        model = DoctorProfile
+        fields = ["fee_video_paise", "fee_chat_paise", "commission_bps_override", "languages"]
+
+    def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
+        errors = fee_errors(attrs)
+        if errors:
+            raise serializers.ValidationError(errors)
+        return attrs
+
+
 class EventSerializer(serializers.ModelSerializer):
     class Meta:
         model = DoctorVerificationEvent
@@ -95,23 +139,7 @@ class DoctorProfileSerializer(serializers.ModelSerializer):
                     {f: "This can't be changed after approval. Contact support." for f in changed}
                 )
 
-        settings_now = PlatformSettings.current()
-        limits = {
-            "fee_video_paise": (
-                settings_now.video_fee_floor_paise,
-                settings_now.video_fee_ceiling_paise,
-            ),
-            "fee_chat_paise": (
-                settings_now.chat_fee_floor_paise,
-                settings_now.chat_fee_ceiling_paise,
-            ),
-        }
-        errors: dict[str, str] = {}
-        for field, (floor, ceiling) in limits.items():
-            value = attrs.get(field)
-            if value is not None and not floor <= value <= ceiling:
-                errors[field] = f"Fee must be between {_rupees(floor)} and {_rupees(ceiling)}."
-
+        errors = fee_errors(attrs)
         p_type = attrs.get("practitioner_type", profile.practitioner_type)
         body = attrs.get("registration_body", profile.registration_body)
         state = attrs.get("registration_state", profile.registration_state)

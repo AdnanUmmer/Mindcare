@@ -79,3 +79,52 @@ class PlatformSettings(models.Model):
         if found is None:
             raise RuntimeError("No platform settings configured")
         return found
+
+
+class CancellationRule(models.Model):
+    """Versioned cancellation policy (PRD §5, all values [CONFIRM]).
+
+    Bookings will record the version in force when they were made, so changing
+    the policy never changes the terms of existing bookings.
+    """
+
+    version = models.PositiveIntegerField(unique=True)
+    effective_from = models.DateTimeField()
+    free_before_hours = models.PositiveIntegerField()  # cancel earlier than this: free
+    partial_from_hours = models.PositiveIntegerField()  # between this and free_before: partial
+    partial_fee_bps = models.PositiveIntegerField()
+    late_fee_bps = models.PositiveIntegerField()  # later than partial_from_hours
+    no_show_fee_bps = models.PositiveIntegerField()
+    doctor_cancel_refund_bps = models.PositiveIntegerField()
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-version"]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(partial_from_hours__lt=models.F("free_before_hours")),
+                name="partial_window_inside_free_window",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(partial_fee_bps__lte=10000)
+                & models.Q(late_fee_bps__lte=10000)
+                & models.Q(no_show_fee_bps__lte=10000)
+                & models.Q(doctor_cancel_refund_bps__lte=10000),
+                name="cancellation_bps_lte_100pct",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"Cancellation rule v{self.version}"
+
+    @classmethod
+    def current(cls) -> CancellationRule:
+        from django.utils import timezone
+
+        found = cls.objects.filter(effective_from__lte=timezone.now()).order_by("-version").first()
+        if found is None:
+            raise RuntimeError("No cancellation rule configured")
+        return found

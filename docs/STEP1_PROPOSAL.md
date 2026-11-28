@@ -256,8 +256,8 @@ Assumptions I made that need sign-off:
 19. ~~Doctor profile screen shows open times read-only.~~ Booking is built (Milestone 5).
 
 Milestone 5, bookings and Razorpay (branch `m5-bookings-payments`). Questions:
-20. **What should doctors call a client who leaves "display name" blank?** Since Step 2 it
-    defaults to the full name. The sign-up form now says so. Recommend first name only.
+20. ~~What should doctors call a client who leaves "display name" blank?~~ **DECIDED
+    2026-11-28: keep the full name.** The sign-up form tells clients this.
 21. **"Priority rebooking" after a doctor cancels (PRD §5)** isn't defined. Today the client
     gets a full refund and rebooks normally. What should priority mean?
 22. **Refund and booking notifications** are in-app only until email/SMS providers are

@@ -3,9 +3,19 @@
  * Doctor signs up and submits credentials → admin verifies → doctor sets hours →
  * client finds them by language. Permission boundaries are checked along the way.
  */
-import { expect, test } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 
-import { enrolMfa, freshTotp, logIn, logOut, PDF, PNG, stubRazorpayCheckout } from "./helpers";
+import {
+  apiCall,
+  enrolMfa,
+  freshTotp,
+  logIn,
+  logOut,
+  PDF,
+  PNG,
+  signCheckout,
+  stubRazorpayCheckout,
+} from "./helpers";
 
 const DOCTOR = {
   name: "Dr Meera Nair",
@@ -25,6 +35,7 @@ test.describe.configure({ mode: "serial" });
 
 const used = new Set<string>();
 let doctorSecret = "";
+let adminSecret = "";
 
 test("signed-out visitors are sent to login from private pages", async ({ page }) => {
   for (const path of ["/doctor", "/admin/doctors", "/client/search"]) {
@@ -107,7 +118,7 @@ test("a doctor signs up, sets up MFA and submits credentials", async ({ page }) 
 
 test("an admin enrols MFA, reviews documents and approves the doctor", async ({ page }) => {
   await logIn(page, ADMIN.email, ADMIN.password);
-  await enrolMfa(page, used);
+  adminSecret = await enrolMfa(page, used);
   await expect(page).toHaveURL(/\/admin\/doctors$/);
 
   await page.getByRole("link", { name: DOCTOR.name }).click();
@@ -318,4 +329,127 @@ test("the doctor sees the session without client contact details and cancels it"
   await expect(past.getByText("Cancelled by you", { exact: true })).toBeVisible();
   await expect(past.getByText("Cancelled by client", { exact: true })).toBeVisible();
   await logOut(page);
+});
+
+async function signedIn(browser: Browser, who: "doctor" | "admin" | "client"): Promise<Page> {
+  const page = await (await browser.newContext({ timezoneId: "Asia/Kolkata" })).newPage();
+  const creds = { doctor: DOCTOR, admin: ADMIN, client: CLIENT }[who];
+  await logIn(page, creds.email, creds.password);
+  if (who !== "client") {
+    const secret = who === "doctor" ? doctorSecret : adminSecret;
+    await page.getByLabel("6-digit code").fill(await freshTotp(secret, used));
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page).not.toHaveURL(/mfa/);
+  }
+  await expect(page).not.toHaveURL(/login|mfa/);
+  return page;
+}
+
+/** Date and "HH:MM" in India time, `minutes` from now. */
+function istClock(minutes: number): { date: string; time: string } {
+  const when = new Date(Date.now() + minutes * 60_000);
+  const date = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(when);
+  const time = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(when);
+  return { date, time };
+}
+
+test("a live chat session: messages arrive instantly, notes stay with the doctor", async ({
+  browser,
+}) => {
+  const start = istClock(3);
+  const end = istClock(63);
+  test.skip(end.date !== start.date, "Session would cross midnight in India; run again later.");
+
+  // Set up a session that is open right now: no minimum notice, extra hours starting now.
+  const admin = await signedIn(browser, "admin");
+  const settings = await apiCall(admin, "post", "/api/v1/admin/settings/", {
+    lead_time_minutes: 0,
+  });
+  expect(settings.status()).toBe(201);
+  const doctor = await signedIn(browser, "doctor");
+  const extra = await apiCall(doctor, "post", "/api/v1/doctor/availability/exceptions/", {
+    date: start.date,
+    kind: "extra",
+    start_time: start.time,
+    end_time: end.time,
+    offers_video: false,
+    offers_chat: true,
+  });
+  expect(extra.status()).toBe(201);
+
+  const client = await signedIn(browser, "client");
+  const search = await apiCall(client, "post", "/api/v1/doctors/search/", {
+    languages: ["hi"],
+  });
+  const doctorId = (await search.json()).results[0].id as string;
+  // The doctor only offered video so far; the admin adds a chat fee.
+  const fee = await apiCall(admin, "patch", `/api/v1/admin/doctors/${doctorId}/practice/`, {
+    fee_chat_paise: 49900,
+  });
+  expect(fee.status()).toBe(200);
+  const slotsRes = await apiCall(
+    client,
+    "get",
+    `/api/v1/doctors/${doctorId}/slots/?session_type=chat&from=${start.date}&days=1`,
+  );
+  const slots = (await slotsRes.json()).slots as string[];
+  const created = await apiCall(client, "post", "/api/v1/client/bookings/", {
+    doctor: doctorId,
+    session_type: "chat",
+    start_at: slots[0],
+  });
+  expect(created.status()).toBe(201);
+  const { booking, checkout } = await created.json();
+  const paid = await apiCall(
+    client,
+    "post",
+    `/api/v1/client/bookings/${booking.id}/pay/`,
+    signCheckout(checkout.order_id),
+  );
+  expect(paid.status()).toBe(200);
+
+  // Both open the session room and join.
+  for (const page of [client, doctor]) {
+    await page.goto(`/session/${booking.id}`);
+    await expect(page.getByRole("heading", { name: "Need help right now?" })).toBeVisible();
+    await page.getByRole("button", { name: "Join session" }).click();
+    await expect(page.getByText("Connected")).toBeVisible();
+  }
+
+  // A message from the client appears on the doctor's screen without a refresh.
+  const secret = "I have been feeling very low this week";
+  await client.getByLabel("Message").fill(secret);
+  await client.getByRole("button", { name: "Send" }).click();
+  await expect(doctor.getByText(secret)).toBeVisible();
+  await doctor.getByLabel("Message").fill("Thank you for telling me.");
+  await doctor.getByLabel("Message").press("Enter");
+  await expect(client.getByText("Thank you for telling me.")).toBeVisible();
+
+  // The doctor's private note. The client never sees a notes panel.
+  const note = "Low mood for two weeks; follow up next session";
+  await doctor.getByLabel("New note").fill(note);
+  await doctor.getByRole("button", { name: "Save note" }).click();
+  await expect(doctor.getByText(note)).toBeVisible();
+  await expect(client.getByText("Your private notes")).toHaveCount(0);
+  const clientNotes = await apiCall(client, "get", `/api/v1/doctor/bookings/${booking.id}/notes/`);
+  expect(clientNotes.status()).toBe(403);
+
+  // The admin can see the booking but none of its content, and has no route to it.
+  const adminRes = await apiCall(admin, "get", `/api/v1/admin/bookings/${booking.id}/`);
+  const adminView = await adminRes.text();
+  expect(adminView).not.toContain(secret);
+  expect(adminView).not.toContain(note);
+  for (const path of [
+    `/api/v1/sessions/${booking.id}/messages/`,
+    `/api/v1/doctor/bookings/${booking.id}/notes/`,
+  ]) {
+    expect((await apiCall(admin, "get", path)).status()).toBe(403);
+  }
+  await admin.goto(`/session/${booking.id}`);
+  await expect(admin).toHaveURL(/\/admin\/doctors/);
 });

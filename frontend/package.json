@@ -13,6 +13,7 @@
     "test:e2e": "playwright test"
   },
   "dependencies": {
+    "@100mslive/hms-video-store": "^0.15.4",
     "next": "16.4.6",
     "qrcode": "^1.5.4",
     "react": "19.3.0",

@@ -20,6 +20,7 @@ DEBUG = env.bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS: list[str] = env.list("DJANGO_ALLOWED_HOSTS", default=[])
 
 INSTALLED_APPS = [
+    "daphne",  # ASGI runserver (WebSockets for chat). Must come before staticfiles.
     # django.contrib.admin is deliberately NOT installed: it bypasses role rules.
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -39,6 +40,9 @@ INSTALLED_APPS = [
     "apps.clients",
     "apps.bookings",
     "apps.payments",
+    "channels",
+    "apps.clinical",
+    "apps.consultations",
 ]
 
 MIDDLEWARE = [
@@ -133,7 +137,11 @@ MINDCARE_PII_KEYS = env("MINDCARE_PII_KEYS")
 MINDCARE_DOCUMENT_KEYS = env("MINDCARE_DOCUMENT_KEYS")
 # HMAC key for blind indexes (email/phone lookup). Rotating it needs a re-index.
 MINDCARE_BLIND_INDEX_KEY = env("MINDCARE_BLIND_INDEX_KEY")
-# The clinical master key is deliberately NOT defined until the clinical app is built.
+# Clinical master key (KEK). Wraps one data key per doctor–client pair; that data key
+# encrypts notes and chat. Separate from the PII keyring. In production it comes from
+# KMS, and no admin tooling can reach it. Admins are refused by clinical.services
+# before anything is decrypted.
+MINDCARE_CLINICAL_KEYS = env("MINDCARE_CLINICAL_KEYS")
 
 # --- Uploads --------------------------------------------------------------
 PRIVATE_MEDIA_ROOT = Path(env("PRIVATE_MEDIA_ROOT", default=str(BASE_DIR / "media" / "private")))
@@ -193,3 +201,26 @@ RAZORPAY_API_BASE = "https://api.razorpay.com/v1"
 BOOKING_HOLD_MINUTES = 10  # how long a slot is held while the client pays
 MAX_UNPAID_HOLDS = 2  # per client, so nobody can sit on many slots at once
 AUTO_COMPLETE_AFTER_HOURS = 24  # decision 2026-11-28
+
+# --- Sessions: video, chat ----------------------------------------------------------
+ASGI_APPLICATION = "config.asgi.application"
+_REDIS_URL = env("REDIS_URL", default="")
+CHANNEL_LAYERS = {
+    "default": (
+        {"BACKEND": "channels_redis.core.RedisChannelLayer", "CONFIG": {"hosts": [_REDIS_URL]}}
+        if _REDIS_URL
+        # In-memory works for a single process only (tests, local dev). Production sets
+        # REDIS_URL; prod.py refuses to start without it.
+        else {"BACKEND": "channels.layers.InMemoryChannelLayer"}
+    )
+}
+# 100ms (decision 2026-11-28). Rooms are created in the India region.
+HMS_ACCESS_KEY = env("HMS_ACCESS_KEY", default="")
+HMS_APP_SECRET = env("HMS_APP_SECRET", default="")
+HMS_TEMPLATE_ID = env("HMS_TEMPLATE_ID", default="")
+HMS_API_BASE = "https://api.100ms.live/v2"
+HMS_REGION = "in"
+SESSION_OPENS_BEFORE_MINUTES = 10
+SESSION_CLOSES_AFTER_MINUTES = 10
+CLINICAL_NOTE_MAX_CHARS = 20000
+CHAT_MESSAGE_MAX_CHARS = 4000

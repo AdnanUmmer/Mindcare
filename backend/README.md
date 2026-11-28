@@ -41,8 +41,8 @@ Lint and format: `ruff check .` and `black .`
   - email, phone, name, display name and DOB use the PII keyring
   - credential documents use a separate document keyring
   - email and phone are found through HMAC blind indexes
-- **Clinical data:** the clinical key doesn't exist yet. It comes with the notes and chat
-  milestone, behind its own KMS key.
+- **Clinical data:** notes and chat use their own keyring (`MINDCARE_CLINICAL_KEYS`), with one
+  wrapped data key per doctor-client pair. See Milestone 6 below.
 - **Audit log:** append-only (ORM-level) and hash-chained. Metadata keys are allow-listed:
   IDs, statuses and field names, never content. In production, also grant the app's DB role
   only `INSERT, SELECT` on `audit_auditlog`.
@@ -69,6 +69,8 @@ Lint and format: `ruff check .` and `black .`
 | `GET doctor/bookings/`, `POST doctor/bookings/<id>/{cancel,complete,no-show}/` | doctor |
 | `GET admin/bookings/?status=`, `GET admin/bookings/<id>/`, `POST admin/bookings/<id>/fee-override/`, `POST admin/bookings/<id>/outcome/` | admin |
 | `POST payments/razorpay/webhook/` | Razorpay (HMAC signature, no session) |
+| `GET sessions/<booking>/`, `POST sessions/<booking>/join/`, `GET/POST sessions/<booking>/messages/`, WebSocket `ws/sessions/<booking>/` | that booking's client and doctor |
+| `GET/POST doctor/bookings/<booking>/notes/`, `POST doctor/notes/<id>/amend/` | the doctor who wrote them |
 | `GET/POST admin/settings/`, `GET/POST admin/cancellation-rules/` (POST creates a new version), `GET/POST admin/languages/`, `PATCH admin/languages/<code>/`, `GET/POST admin/specialties/`, `PATCH admin/specialties/<slug>/`, `PATCH admin/doctors/<id>/practice/`, `POST admin/clients/search/`, `GET admin/clients/<id>/`, `GET admin/audit-log/?action=&actor=&target_id=&before_seq=&limit=` | admin |
 
 ## Scheduling assumptions (Milestone 3) [CONFIRM]
@@ -112,3 +114,34 @@ otherwise it auto-completes 24 hours after the end.
 | `python manage.py expire_booking_holds` | every 5 minutes |
 | `python manage.py retry_settlements` | every 15 minutes |
 | `python manage.py complete_past_bookings` | hourly |
+
+## Sessions, chat and notes (Milestone 6)
+
+Decisions of 2026-11-28: video provider 100ms; notes are readable only by the doctor who
+wrote them; chat can be sent only during the session and both can read it afterwards; a
+session both people joined completes at its end time.
+
+- **Who can see what:** every read and write goes through `apps.clinical.services`. It
+  refuses admins unconditionally (and audits the attempt), then checks the requester is
+  the booking's doctor or client, or the note's author. Admins have no endpoint for this
+  data, and the permission classes block them before the service is reached.
+- **Encryption:** each doctor-client pair has a `CareKey`: a random data key wrapped by
+  the clinical master key. Bodies are AES-256-GCM, with the row ID as associated data, so
+  ciphertext copied to another row won't decrypt. Rows are append-only: notes are amended
+  by adding a row, and nothing can be updated or deleted through the ORM.
+- **Session window:** 10 minutes before the start until 10 minutes after the end, for
+  confirmed bookings only.
+- **Video:** 100ms rooms in the India region, one per booking, named by booking ID. Each
+  person gets a short-lived token for their role that expires when the window closes.
+  100ms sees "Doctor" or "Client" and an opaque peer ID, never names or user IDs. Turn
+  recording off in the 100ms template.
+- **Chat:** messages are sent by `POST .../messages/`, so CSRF and permissions apply. A
+  WebSocket at `/api/v1/ws/sessions/<booking>/` pushes them live to the two people. The
+  socket checks the session cookie, MFA, the booking and the window, and only accepts
+  connections from our own site. Production needs Redis (`REDIS_URL`) for the channel
+  layer; `prod.py` refuses to start without it.
+- **Serving:** Daphne (ASGI) serves HTTP and WebSockets. `manage.py runserver` uses it
+  automatically. In production run `daphne config.asgi:application` behind the load
+  balancer, with WebSocket upgrades enabled for `/api/v1/ws/`.
+- **Completion:** `complete_past_bookings` now completes sessions both people joined at
+  their end time. Run it every 10 minutes.

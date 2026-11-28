@@ -216,7 +216,8 @@ Not blocking Step 2, needed later:
    fee is kept; 15% commission applies to cancellation fees; admin records the doctor's
    Razorpay linked account ID (KYC done with Razorpay); doctor marks the outcome, otherwise
    auto-complete after 24 hours.
-6. Clinical note visibility: can the client read their doctor's notes ("care record")? Can a new doctor see a previous doctor's notes? (My default: author-only, client via DPDP access request, no cross-doctor sharing.)
+6. ~~Clinical note visibility~~ **DECIDED 2026-11-28:** only the writing doctor reads notes;
+   the client gets them through a DPDP access request; no sharing between doctors.
 7. Review moderation: can admin hide abusive reviews?
 8. PRD [CONFIRM] items: languages, cancellation numbers, minor consent flow.
 
@@ -267,3 +268,17 @@ Milestone 5, bookings and Razorpay (branch `m5-bookings-payments`). Questions:
     run against Razorpay's real API yet; it's tested with a recorded fake.
 24. **Weekly payout statements and reports (PRD §5, §6)** aren't built. Razorpay settles
     released transfers to linked accounts on its own schedule.
+
+Milestone 6, sessions, chat and notes (branch `m6-sessions`). Decided 2026-11-28: 100ms
+for video; notes are author-only; chat only during the session, history kept; a session
+both people joined completes at its end time.
+
+Before going live:
+25. **100ms account:** app keys, a template with roles `doctor` and `client`, recording
+    off, India region. Get written confirmation that media and data stay in India, and a
+    DPA/BAA. The video call itself hasn't run against 100ms yet: there are no keys, so it's
+    tested with a fake. Chat and notes are tested end to end.
+26. **Production infrastructure:** Redis for chat, Daphne behind a load balancer that
+    allows WebSockets, and the clinical master key in KMS (not an env var).
+27. **DPDP access requests** (how a client gets their notes) aren't built. That's needed
+    before launch, since it's the only way clients see their notes.

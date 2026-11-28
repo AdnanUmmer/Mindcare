@@ -18,6 +18,7 @@ os.environ.setdefault("DJANGO_SECRET_KEY", "test-only-secret-key-not-for-real-us
 os.environ.setdefault("MINDCARE_PII_KEYS", f"v1:{_test_key(1)}")
 os.environ.setdefault("MINDCARE_DOCUMENT_KEYS", f"v1:{_test_key(2)}")
 os.environ.setdefault("MINDCARE_BLIND_INDEX_KEY", _test_key(3))
+os.environ.setdefault("MINDCARE_CLINICAL_KEYS", f"v1:{_test_key(4)}")
 
 _local = Path.home() / ".mindcare"
 os.environ.setdefault("PRIVATE_MEDIA_ROOT", str(_local / "test-media"))

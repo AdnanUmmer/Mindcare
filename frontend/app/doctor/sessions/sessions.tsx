@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 
 import { RequireRole } from "@/components/guard";
@@ -109,6 +110,15 @@ function Row({ booking, onChange }: { booking: DoctorBooking; onChange: () => Pr
           {BOOKING_STATUS_LABELS_DOCTOR[booking.status]}
         </StatusPill>
       </div>
+      {booking.status !== "cancelled_client" && booking.status !== "cancelled_doctor" && (
+        <Link
+          href={`/session/${booking.id}`}
+          className="text-sm font-semibold text-teal-800 underline"
+        >
+          {booking.status === "confirmed" ? "Open session and notes" : "Notes and chat"}
+          <span className="sr-only"> for {label}</span>
+        </Link>
+      )}
       {error && <Notice tone="error">{error}</Notice>}
       {booking.status === "confirmed" && ended && (
         <div className="flex flex-wrap gap-3">

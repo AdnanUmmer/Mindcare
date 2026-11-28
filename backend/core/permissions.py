@@ -63,3 +63,11 @@ class IsDoctor(_HasRole):
 
 class IsAdmin(_HasRole):
     role = "admin"
+
+
+class IsSessionParty(IsVerified):
+    """A verified client or doctor. Whether they belong to *this* booking is checked by
+    apps.clinical.services, which also refuses admins outright."""
+
+    def has_permission(self, request: Request, view: Any) -> bool:
+        return super().has_permission(request, view) and request.user.role in ("client", "doctor")

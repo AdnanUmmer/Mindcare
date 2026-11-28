@@ -93,3 +93,33 @@ export async function stubRazorpayCheckout(page: Page) {
     }),
   );
 }
+
+/** Razorpay's checkout signature for the fake payment of `orderId`. */
+export function signCheckout(orderId: string) {
+  const paymentId = orderId.replace(/^order_/, "pay_");
+  return {
+    razorpay_order_id: orderId,
+    razorpay_payment_id: paymentId,
+    razorpay_signature: createHmac("sha256", E2E_RAZORPAY_SECRET)
+      .update(`${orderId}|${paymentId}`)
+      .digest("hex"),
+  };
+}
+
+/** Call the API as the page's signed-in user, sending the CSRF token like the app does. */
+export async function apiCall(
+  page: Page,
+  method: "get" | "post" | "patch",
+  path: string,
+  data?: unknown,
+) {
+  if (method === "get") return page.request.get(path);
+  const cookie = async () =>
+    (await page.context().cookies()).find((c) => c.name === "csrftoken")?.value;
+  let token = await cookie();
+  if (!token) {
+    await page.request.get("/api/v1/auth/csrf/");
+    token = await cookie();
+  }
+  return page.request[method](path, { data, headers: { "X-CSRFToken": token ?? "" } });
+}

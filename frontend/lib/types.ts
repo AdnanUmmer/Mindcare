@@ -239,3 +239,36 @@ export interface AdminBookingDetail extends AdminBooking {
     } | null;
   }[];
 }
+
+export interface SessionSummary {
+  booking_id: string;
+  role: "client" | "doctor";
+  session_type: SessionType;
+  start_at: string;
+  end_at: string;
+  opens_at: string;
+  closes_at: string;
+  state: "upcoming" | "open" | "closed";
+  booking_status: BookingStatus;
+  other_party: string;
+}
+
+export interface JoinResult {
+  role: "client" | "doctor";
+  video: { room_id: string; auth_token: string; display_name: string } | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  sender: "client" | "doctor";
+  body: string;
+  created_at: string;
+}
+
+export interface ClinicalNote {
+  id: string;
+  booking_id: string | null;
+  amends: string | null;
+  body: string;
+  created_at: string;
+}

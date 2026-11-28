@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { CrisisBanner } from "@/components/crisis";
 import { RequireRole } from "@/components/guard";
-import { Button, Card, Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
+import { Button, ButtonLink, Card, Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime, rupees } from "@/lib/format";
 import { BOOKING_STATUS_LABELS, PRACTITIONER_LABELS } from "@/lib/labels";
@@ -64,6 +64,9 @@ function BookingDetailInner() {
           </Link>
         </p>
         <StatusMessage booking={booking} />
+        {booking.status === "confirmed" && (
+          <ButtonLink href={`/session/${booking.id}`}>Go to session</ButtonLink>
+        )}
       </Card>
       {booking.status === "pending_payment" && <PayNow booking={booking} onPaid={load} />}
       {(booking.status === "confirmed" || booking.status === "pending_payment") &&

@@ -38,6 +38,7 @@ function me(partial: Partial<Me>): Me {
     mfa_required: true,
     mfa_enrolled: true,
     mfa_verified: true,
+    email_verified: true,
     ...partial,
   };
 }

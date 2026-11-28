@@ -13,6 +13,7 @@ export interface Me {
   mfa_required: boolean;
   mfa_enrolled: boolean;
   mfa_verified: boolean;
+  email_verified: boolean;
 }
 
 export interface MfaState {

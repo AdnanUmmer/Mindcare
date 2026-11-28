@@ -1,6 +1,7 @@
 import Link from "next/link";
 
 import { EMERGENCY, HELPLINES } from "./crisis";
+import { Logo } from "./logo";
 
 const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
   {
@@ -20,9 +21,12 @@ const COLUMNS: { title: string; links: { href: string; label: string }[] }[] = [
     ],
   },
   {
-    title: "Your privacy",
+    title: "Company",
     links: [
-      { href: "/#safety", label: "Safety and privacy" },
+      { href: "/contact", label: "Contact us" },
+      { href: "/terms", label: "Terms of use" },
+      { href: "/privacy-policy", label: "Privacy policy" },
+      { href: "/refund-policy", label: "Cancellations and refunds" },
       { href: "/privacy", label: "Your data" },
     ],
   },
@@ -33,9 +37,7 @@ export function SiteFooter() {
     <footer className="mt-20 bg-navy-900 text-white/80">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:px-6 lg:grid-cols-[1.4fr_repeat(3,1fr)]">
         <div className="space-y-4">
-          <p className="text-lg font-semibold text-white">
-            Mind<span className="text-mint-400">Care</span>
-          </p>
+          <Logo tone="dark" />
           <p className="max-w-xs text-sm leading-relaxed">
             Verified psychologists, counsellors and psychiatrists, in your language, by video or
             chat. Made in India, for India.

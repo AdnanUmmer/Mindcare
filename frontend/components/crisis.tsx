@@ -44,6 +44,23 @@ export function CrisisBanner() {
   );
 }
 
+/** One line of crisis help, for small spaces (loading and error screens). */
+export function CrisisLine() {
+  return (
+    <p className="text-sm text-navy-800">
+      In a crisis, call{" "}
+      <a className="font-semibold underline" href={`tel:${EMERGENCY.tel}`}>
+        {EMERGENCY.number}
+      </a>{" "}
+      or Tele-MANAS on{" "}
+      <a className="font-semibold underline" href={`tel:${HELPLINES[0].tel}`}>
+        {HELPLINES[0].number}
+      </a>{" "}
+      (free, 24/7).
+    </p>
+  );
+}
+
 export function HelplineFooter() {
   return (
     <footer className="mt-16 border-t border-line bg-white">

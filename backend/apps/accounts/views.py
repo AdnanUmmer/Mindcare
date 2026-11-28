@@ -22,6 +22,7 @@ from apps.audit.services import audit
 from apps.doctors.models import DoctorProfile
 from core.permissions import IsAuthenticatedPendingMFA
 
+from .account_views import send_verification_email
 from .models import ConsentRecord, Role, User
 from .serializers import (
     PRIVACY_VERSION,
@@ -92,6 +93,7 @@ class _RegisterView(APIView):
                 target=user,
                 metadata={"role": self.role},
             )
+            send_verification_email(user)  # goes out once this transaction commits
         login(request._request, user, backend=BACKEND)
         return Response(MeSerializer(user).data, status=status.HTTP_201_CREATED)
 

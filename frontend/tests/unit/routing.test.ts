@@ -14,6 +14,7 @@ function me(role: Role, mfa: Partial<Me> = {}): Me {
     mfa_required: role !== "client",
     mfa_enrolled: true,
     mfa_verified: true,
+    email_verified: true,
     ...mfa,
   };
 }

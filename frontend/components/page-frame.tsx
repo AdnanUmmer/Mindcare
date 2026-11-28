@@ -3,8 +3,10 @@
 import { usePathname } from "next/navigation";
 
 /** Public marketing and directory pages lay out their own full-width sections. */
+const FULL_BLEED = ["/", "/doctors", "/terms", "/privacy-policy", "/refund-policy", "/contact"];
+
 function isFullBleed(pathname: string): boolean {
-  return pathname === "/" || pathname === "/doctors" || pathname.startsWith("/doctors/");
+  return FULL_BLEED.includes(pathname) || pathname.startsWith("/doctors/");
 }
 
 export function PageFrame({ children }: { children: React.ReactNode }) {

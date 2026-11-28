@@ -287,6 +287,60 @@ async function openDoctorProfile(page: import("@playwright/test").Page) {
   await expect(page.getByRole("heading", { name: DOCTOR.name })).toBeVisible();
 }
 
+test("legal and contact pages are reachable, and a client manages their account", async ({
+  page,
+}) => {
+  // Razorpay checks for these pages before activating live payments.
+  await page.goto("/");
+  const footer = page.getByRole("contentinfo");
+  for (const [link, heading] of [
+    ["Terms of use", "Terms of use"],
+    ["Privacy policy", "Privacy policy"],
+    ["Cancellations and refunds", "Cancellations and refunds"],
+    ["Contact us", "Contact us"],
+  ]) {
+    await footer.getByRole("link", { name: link, exact: true }).click();
+    await expect(page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
+  }
+  await expect(page.getByRole("heading", { name: "Grievance officer" })).toBeVisible();
+
+  // Forgot password never says whether an account exists.
+  await page.goto("/login");
+  await page.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL(/\/forgot-password$/);
+  await expect(page.getByRole("heading", { name: "Forgot your password?" })).toBeVisible();
+  // Cache Components keeps the login page mounted (hidden), so pick the visible field.
+  await page.getByLabel("Email or mobile number").filter({ visible: true }).fill("nobody@e2e.test");
+  await page.getByRole("button", { name: "Email me a reset link" }).click();
+  await expect(page.getByText(/If that matches an account/)).toBeVisible();
+
+  await logIn(page, CLIENT.email, CLIENT.password);
+  await expect(page).toHaveURL(/\/doctors$/);
+  await page.goto("/account");
+  await page.getByLabel("Name your doctor sees").fill("Ashu");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Name your doctor sees")).toHaveValue("Ashu");
+  // Blank means "show my full name" (as at sign-up), which later journeys rely on.
+  await page.getByLabel("Name your doctor sees").fill("");
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(page.getByLabel("Name your doctor sees")).toHaveValue(CLIENT.name);
+  await expect(page.getByText("Not confirmed")).toBeVisible();
+
+  await page.getByLabel("Current password").fill("not my password");
+  await page.getByLabel("New password", { exact: true }).fill("a brand new passphrase");
+  await page.getByLabel("Type the new password again").fill("a brand new passphrase");
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText("That isn't your current password.")).toBeVisible();
+
+  await page.getByLabel("Current password").fill(CLIENT.password);
+  await page.getByRole("button", { name: "Change password" }).click();
+  await expect(page.getByText(/Your password is changed/)).toBeVisible();
+  CLIENT.password = "a brand new passphrase"; // later journeys log in with the new one
+  await logOut(page);
+});
+
 test("a client books and pays, then cancels free of charge", async ({ page }) => {
   await stubRazorpayCheckout(page);
   await logIn(page, CLIENT.email, CLIENT.password);

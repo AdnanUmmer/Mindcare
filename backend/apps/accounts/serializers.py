@@ -102,6 +102,7 @@ class MeSerializer(serializers.ModelSerializer):
     mfa_required = serializers.BooleanField(source="requires_mfa", read_only=True)
     mfa_enrolled = serializers.BooleanField(source="has_confirmed_mfa", read_only=True)
     mfa_verified = serializers.SerializerMethodField()
+    email_verified = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -115,8 +116,12 @@ class MeSerializer(serializers.ModelSerializer):
             "mfa_required",
             "mfa_enrolled",
             "mfa_verified",
+            "email_verified",
         ]
         read_only_fields = fields
+
+    def get_email_verified(self, user: User) -> bool:
+        return user.email_verified_at is not None
 
     def get_mfa_verified(self, user: User) -> bool:
         return bool(getattr(user, "is_verified", lambda: False)())

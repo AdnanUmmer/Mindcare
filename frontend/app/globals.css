@@ -2,20 +2,23 @@
 
 /*
  * MindCare palette (CLAUDE.md "Design"). Calm, not clinical.
- * Hex values are placeholders matched to the description in CLAUDE.md. Swap them for the
- * exact logo colours when the source artwork is available. Every text/background pair
- * used here meets WCAG AA (4.5:1) for body text.
+ * Sampled from the real logo ("mindcare logo.pdf"): navy #0d3c50, ribbon teal #148791
+ * (dark #166071), Care green #48a88b, leaf greens #32825a and #9ac781.
+ * Every text/background pair used here meets WCAG AA (4.5:1) for body text. The logo's
+ * own teal is 4.3:1 with white, so buttons use a slightly deeper teal of the same hue.
  */
 @theme {
-  --color-navy-900: #10263d;
-  --color-navy-800: #16324f; /* body text */
-  --color-navy-600: #3d5571; /* secondary text, 7.4:1 on off-white */
-  --color-teal-800: #0a5e5d; /* primary hover */
-  --color-teal-700: #0e7c7b; /* primary actions, 4.9:1 with white */
-  --color-teal-100: #d7efee;
-  --color-mint-700: #2d7a5a; /* success text, 5.1:1 on off-white */
-  --color-mint-400: #6fcf97; /* accents, never body text */
-  --color-mint-100: #e3f5ea;
+  --color-navy-900: #05344b; /* headings: the logo's "PROJECT" navy */
+  --color-navy-800: #0d3c50; /* body text: the logo's "Mind" navy */
+  --color-navy-600: #3f5a6b; /* secondary text, 6.9:1 on off-white */
+  --color-teal-800: #166071; /* primary hover: the ribbon's dark teal */
+  --color-teal-700: #117a83; /* primary actions, 5.1:1 with white */
+  --color-teal-500: #148791; /* the logo's ribbon teal, for graphics only */
+  --color-teal-100: #d8efee;
+  --color-mint-700: #2b7650; /* success text, 5.2:1 on off-white */
+  --color-mint-500: #48a88b; /* the logo's "Care" green, for graphics only */
+  --color-mint-400: #9ac781; /* the logo's light leaf, accents only */
+  --color-mint-100: #e6f3e2;
   --color-offwhite: #f7f8f5;
   --color-line: #d8dee4;
   --color-warn-800: #7a4b00; /* attention text, 7:1 on warn-100 */
@@ -28,6 +31,27 @@
 html {
   background: var(--color-offwhite);
   color: var(--color-navy-800);
+}
+
+/* Loading: the logo "breathes", slow and gentle (no spinner, no countdown). */
+@keyframes mc-breathe {
+  0%,
+  100% {
+    transform: scale(0.94);
+    opacity: 0.65;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+.mc-breathe {
+  animation: mc-breathe 2.4s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mc-breathe {
+    animation: none;
+  }
 }
 
 :focus-visible {

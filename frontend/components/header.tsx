@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 
+import { Logo } from "@/components/logo";
 import { api } from "@/lib/api";
 import { gateFor } from "@/lib/routing";
 import { useSession } from "@/lib/session";
@@ -24,7 +25,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/doctors", label: "Find a doctor" },
     { href: "/client/bookings", label: "My sessions" },
     { href: "/client/profile", label: "Preferences" },
-    { href: "/privacy", label: "Your data" },
+    { href: "/account", label: "Account" },
   ],
   doctor: [
     { href: "/doctor/sessions", label: "Sessions" },
@@ -33,7 +34,7 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/doctor/calendar", label: "Calendar" },
     { href: "/doctor/reviews", label: "Reviews" },
     { href: "/doctor/earnings", label: "Earnings" },
-    { href: "/privacy", label: "Your data" },
+    { href: "/account", label: "Account" },
   ],
   admin: [
     { href: "/admin/doctors", label: "Verification" },
@@ -44,29 +45,9 @@ const NAV: Record<Role, NavItem[]> = {
     { href: "/admin/reports", label: "Reports" },
     { href: "/admin/settings", label: "Settings" },
     { href: "/admin/audit-log", label: "Audit log" },
+    { href: "/account", label: "Account" },
   ],
 };
-
-export function Logo() {
-  return (
-    <Link
-      href="/"
-      className="flex items-center gap-2 text-lg font-semibold tracking-tight text-navy-900"
-    >
-      <span
-        aria-hidden
-        className="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-teal-700 to-mint-400 text-white"
-      >
-        <svg viewBox="0 0 24 24" className="h-5 w-5 fill-none stroke-current" strokeWidth={2}>
-          <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />
-        </svg>
-      </span>
-      <span>
-        Mind<span className="text-teal-700">Care</span>
-      </span>
-    </Link>
-  );
-}
 
 /** Shown for a moment while the header (which depends on the URL) loads. */
 export function HeaderPlaceholder() {

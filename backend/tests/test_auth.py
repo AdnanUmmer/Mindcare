@@ -56,7 +56,7 @@ def test_client_registration_creates_client_and_consents(api: APIClient) -> None
     assert user.phone == "+919876543210"
     assert set(ConsentRecord.objects.values_list("consent_type", flat=True)) == {"terms", "privacy"}
     # Registered clients are signed in and can use the app straight away.
-    assert api.get("/api/v1/catalog/languages/").status_code == 200
+    assert api.get("/api/v1/client/profile/").status_code == 200
 
 
 def test_registration_response_has_no_password_or_hash(api: APIClient) -> None:

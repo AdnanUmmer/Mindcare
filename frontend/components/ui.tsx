@@ -184,9 +184,12 @@ export function PageTitle({ title, intro }: { title: string; intro?: React.React
   );
 }
 
+/** A small, calm loading state: the logo mark breathing slowly, never a spinner. */
 export function Loading({ label = "Loading" }: { label?: string }) {
   return (
-    <p role="status" className="py-8 text-navy-600">
+    <p role="status" className="flex items-center gap-3 py-8 text-navy-600">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/mark.png" alt="" width={28} height={16} className="mc-breathe h-auto w-7" />
       {label}…
     </p>
   );

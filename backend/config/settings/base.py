@@ -100,6 +100,8 @@ AUTH_PASSWORD_VALIDATORS = [
 
 # --- Sessions and cookies -------------------------------------------------
 SESSION_COOKIE_AGE = int(timedelta(hours=8).total_seconds())
+# Password reset links work once, for an hour (Django's default is 3 days).
+PASSWORD_RESET_TIMEOUT = int(timedelta(hours=1).total_seconds())
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
@@ -135,6 +137,8 @@ REST_FRAMEWORK = {
         "mfa": "5/min",
         "register": "10/hour",
         "directory": "120/min",  # public doctor directory, per IP or user
+        "password_reset": "5/hour",  # forgot, reset and change password
+        "email_verify": "10/hour",
     },
     "EXCEPTION_HANDLER": "core.exceptions.safe_exception_handler",
     "UNAUTHENTICATED_USER": None,

@@ -194,6 +194,21 @@ export function RegisterForm({ kind }: { kind: Kind }) {
             onChange={(v) => set("accept_privacy", v)}
             errors={fields.accept_privacy}
           />
+          <p className="text-sm text-navy-600">
+            Read the{" "}
+            <Link href="/terms" target="_blank" className="font-semibold text-teal-800 underline">
+              terms of use
+            </Link>{" "}
+            and{" "}
+            <Link
+              href="/privacy-policy"
+              target="_blank"
+              className="font-semibold text-teal-800 underline"
+            >
+              privacy policy
+            </Link>{" "}
+            (open in a new tab).
+          </p>
         </div>
 
         <Button type="submit" busy={busy} className="w-full">

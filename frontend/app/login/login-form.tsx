@@ -65,6 +65,11 @@ export function LoginForm() {
               />
             )}
           </Field>
+          <p className="-mt-2 text-right text-sm">
+            <Link href="/forgot-password" className="font-semibold text-teal-800 underline">
+              Forgot password?
+            </Link>
+          </p>
           <Button type="submit" busy={busy} className="w-full">
             Log in
           </Button>

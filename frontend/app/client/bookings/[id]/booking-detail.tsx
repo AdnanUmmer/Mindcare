@@ -6,6 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { CrisisBanner } from "@/components/crisis";
 import { RequireRole } from "@/components/guard";
+import { ReviewForm } from "@/components/review-form";
 import { Button, ButtonLink, Card, Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime, rupees } from "@/lib/format";
@@ -68,6 +69,12 @@ function BookingDetailInner() {
           <ButtonLink href={`/session/${booking.id}`}>Go to session</ButtonLink>
         )}
       </Card>
+      <ReviewForm
+        bookingId={booking.id}
+        existing={booking.review}
+        canReview={booking.can_review}
+        onSaved={(review) => setBooking({ ...booking, review, can_review: false })}
+      />
       {booking.status === "pending_payment" && <PayNow booking={booking} onPaid={load} />}
       {(booking.status === "confirmed" || booking.status === "pending_payment") &&
         new Date(booking.start_at) > new Date() && (

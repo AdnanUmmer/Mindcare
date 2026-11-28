@@ -77,9 +77,24 @@ class ClientBookingSerializer(_Base):
             "refund_paise",
             "hold_expires_at",
             "checkout",
+            "review",
+            "can_review",
             "created_at",
         ]
         read_only_fields = fields
+
+    review = serializers.SerializerMethodField()
+    can_review = serializers.SerializerMethodField()
+
+    def get_review(self, b: Booking) -> dict[str, Any] | None:
+        from apps.reviews.views import own_review
+
+        return own_review(b)
+
+    def get_can_review(self, b: Booking) -> bool:
+        from apps.reviews.views import can_review
+
+        return can_review(b)
 
     def get_checkout(self, b: Booking) -> dict[str, Any] | None:
         """The open Razorpay order, so an unpaid booking can be paid from any device."""

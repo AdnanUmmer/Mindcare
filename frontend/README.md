@@ -51,7 +51,7 @@ before launch** (PRD §8).
 
 ## Not built yet
 
-These wait on backend milestones: reviews, payouts and reports, and the admin
+These wait on backend milestones: payouts and reports, and the admin
 client-management screen. Terms and privacy pages also need their
 final text before consent links can point anywhere.
 

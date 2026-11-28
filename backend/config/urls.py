@@ -9,10 +9,14 @@ from apps.clients.urls import client_urlpatterns, directory_urlpatterns
 from apps.clinical.urls import doctor_urlpatterns as clinical_doctor_urlpatterns
 from apps.doctors.urls import admin_urlpatterns as doctor_admin_urlpatterns
 from apps.doctors.urls import doctor_urlpatterns
+from apps.privacy import urls as privacy_urls
+from apps.reviews import urls as review_urls
 
 admin_urlpatterns = [
     *doctor_admin_urlpatterns,
     *booking_urls.admin_urlpatterns,
+    *review_urls.admin_urlpatterns,
+    *privacy_urls.admin_urlpatterns,
     path("settings/", catalog_admin.PlatformSettingsView.as_view()),
     path("cancellation-rules/", catalog_admin.CancellationRuleView.as_view()),
     path("languages/", catalog_admin.LanguageListView.as_view()),
@@ -33,11 +37,15 @@ urlpatterns = [
     path("api/v1/doctor/", include(booking_urls.doctor_urlpatterns)),
     path("api/v1/doctor/", include(clinical_doctor_urlpatterns)),
     path("api/v1/doctor/", include(calendar_doctor_urlpatterns)),
+    path("api/v1/doctor/", include(review_urls.doctor_urlpatterns)),
     path("api/v1/sessions/", include("apps.consultations.urls")),
     path("api/v1/doctor/availability/", include("apps.scheduling.urls")),
     path("api/v1/client/", include(client_urlpatterns)),
     path("api/v1/client/", include(booking_urls.client_urlpatterns)),
+    path("api/v1/client/", include(review_urls.client_urlpatterns)),
+    path("api/v1/me/", include(privacy_urls.me_urlpatterns)),
     path("api/v1/payments/", include("apps.payments.urls")),
     path("api/v1/doctors/", include(directory_urlpatterns)),
+    path("api/v1/doctors/", include(review_urls.directory_urlpatterns)),
     path("api/v1/admin/", include(admin_urlpatterns)),
 ]

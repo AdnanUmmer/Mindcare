@@ -459,4 +459,18 @@ test("a live chat session: messages arrive instantly, notes stay with the doctor
   }
   await admin.goto(`/session/${booking.id}`);
   await expect(admin).toHaveURL(/\/admin\/doctors/);
+
+  // DPDP access request: the client's own copy includes the chat and the doctor's note.
+  await client.goto("/privacy");
+  await client.getByRole("button", { name: "Prepare my data" }).click();
+  const download = client.getByRole("link", { name: "Download your data" });
+  await expect(download).toBeVisible();
+  const exported = await (await client.request.get((await download.getAttribute("href"))!)).json();
+  expect(exported.chat_messages.map((m: { body: string }) => m.body)).toContain(secret);
+  expect(exported.clinical_notes.map((n: { body: string }) => n.body)).toContain(note);
+  // The admin sees that a request happened, never what's in it.
+  const queue = await (await apiCall(admin, "get", "/api/v1/admin/data-requests/")).text();
+  expect(queue).toContain("access");
+  expect(queue).not.toContain(secret);
+  expect(queue).not.toContain(note);
 });

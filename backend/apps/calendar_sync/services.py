@@ -105,7 +105,7 @@ def status(doctor: DoctorProfile) -> dict[str, Any]:
     }
 
 
-def disconnect(request: HttpRequest, doctor: DoctorProfile) -> None:
+def disconnect(request: HttpRequest | None, doctor: DoctorProfile) -> None:
     conn = CalendarConnection.objects.filter(doctor=doctor).first()
     if conn is None:
         return

@@ -33,6 +33,8 @@ function booking(partial: Partial<ClientBooking>): ClientBooking {
     refund_paise: 0,
     hold_expires_at: null,
     checkout: null,
+    review: null,
+    can_review: false,
     created_at: "2030-01-01T00:00:00Z",
     ...partial,
   };

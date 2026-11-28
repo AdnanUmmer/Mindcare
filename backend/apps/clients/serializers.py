@@ -106,8 +106,23 @@ class PublicDoctorSerializer(serializers.ModelSerializer):
             "is_my_doctor",
             "next_available_at",
             "accepts_bookings",
+            "rating_average",
+            "review_count",
         ]
         read_only_fields = fields
+
+    rating_average = serializers.SerializerMethodField()
+    review_count = serializers.SerializerMethodField()
+
+    def get_rating_average(self, p: DoctorProfile) -> float | None:
+        from apps.reviews.views import rating_summary
+
+        return rating_summary(p)["rating_average"]
+
+    def get_review_count(self, p: DoctorProfile) -> int:
+        from apps.reviews.views import rating_summary
+
+        return int(rating_summary(p)["review_count"])
 
     def get_accepts_bookings(self, p: DoctorProfile) -> bool:
         return bool(p.razorpay_account_id)

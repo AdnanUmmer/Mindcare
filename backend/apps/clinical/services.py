@@ -230,3 +230,43 @@ def _message_view(message: ChatMessage, body: str, role: str) -> dict[str, Any]:
         "body": body,
         "created_at": message.created_at.isoformat(),
     }
+
+
+# --- DPDP access export ---------------------------------------------------------------
+
+
+def export_for_client(user: Any) -> dict[str, list[dict[str, Any]]]:
+    """Everything clinical about this client, for their own access request (decision
+    2026-11-28: clients get their doctors' notes this way). Only the client themself may
+    call this; admins are refused like everywhere else."""
+    _refuse_admin(user, "export", None, None)
+    if user.role != "client":
+        raise ClinicalAccessDenied
+    notes: list[dict[str, Any]] = []
+    chat: list[dict[str, Any]] = []
+    for care_key in (
+        CareKey.objects.filter(client=user).exclude(wrapped_dek="").select_related("doctor__user")
+    ):
+        keyring = _data_keyring(care_key)
+        doctor_name = care_key.doctor.user.full_name
+        for n in care_key.notes.all():
+            notes.append(
+                {
+                    "doctor": doctor_name,
+                    "booking_id": str(n.booking_id) if n.booking_id else None,
+                    "amends": str(n.amends_id) if n.amends_id else None,
+                    "body": keyring.decrypt_text(n.body, _note_aad(n.id)),
+                    "created_at": n.created_at.isoformat(),
+                }
+            )
+        for m in care_key.messages.all():
+            chat.append(
+                {
+                    "booking_id": str(m.booking_id),
+                    "sender": "you" if m.sender_id == user.pk else "doctor",
+                    "body": keyring.decrypt_text(m.body, _chat_aad(m.id)),
+                    "created_at": m.created_at.isoformat(),
+                }
+            )
+    audit("clinical.export", actor=user, target=user, metadata={"count": len(notes) + len(chat)})
+    return {"clinical_notes": notes, "chat_messages": chat}

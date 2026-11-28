@@ -44,6 +44,8 @@ INSTALLED_APPS = [
     "apps.clinical",
     "apps.consultations",
     "apps.calendar_sync",
+    "apps.reviews",
+    "apps.privacy",
 ]
 
 MIDDLEWARE = [
@@ -238,6 +240,11 @@ CELERY_BEAT_SCHEDULE = {
     "complete-sessions": {"task": "apps.bookings.tasks.complete_sessions", "schedule": 10 * 60},
     "retry-settlements": {"task": "apps.bookings.tasks.retry_settlements", "schedule": 15 * 60},
     "retry-calendar": {"task": "apps.calendar_sync.tasks.retry_unsynced", "schedule": 15 * 60},
+    "purge-clinical": {
+        "task": "apps.privacy.tasks.purge_expired_clinical_records",
+        "schedule": 24 * 60 * 60,
+    },
+    "purge-exports": {"task": "apps.privacy.tasks.purge_expired_exports", "schedule": 60 * 60},
 }
 
 # --- Google Calendar (doctor's own calendar only) ------------------------------------
@@ -245,3 +252,7 @@ GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
 GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
 # e.g. https://app.example.in/api/v1/doctor/calendar/callback/ (must match Google's console)
 GOOGLE_OAUTH_REDIRECT_URI = env("GOOGLE_OAUTH_REDIRECT_URI", default="")
+
+# --- DPDP (decisions of 2026-11-28; periods to be confirmed by a lawyer) --------------
+DATA_EXPORT_DAYS = 7  # how long a "copy of my data" download stays available
+CLINICAL_RETENTION_DAYS = 3 * 365  # notes and chat of an erased account, then shredded

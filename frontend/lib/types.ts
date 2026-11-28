@@ -145,6 +145,8 @@ export interface PublicDoctor {
   is_my_doctor: boolean;
   next_available_at: string | null;
   accepts_bookings: boolean;
+  rating_average: number | null;
+  review_count: number;
 }
 
 export interface SearchResponse {
@@ -174,6 +176,8 @@ export interface ClientBooking {
   refund_paise: number;
   hold_expires_at: string | null;
   checkout: Checkout | null;
+  review: { rating: number; text: string; hidden: boolean; created_at: string } | null;
+  can_review: boolean;
   created_at: string;
 }
 

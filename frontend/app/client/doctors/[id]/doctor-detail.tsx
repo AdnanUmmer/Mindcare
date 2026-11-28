@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { BookPanel } from "@/components/book-panel";
 import { CrisisBanner } from "@/components/crisis";
 import { DoctorPhoto } from "@/components/doctor-card";
+import { DoctorReviews } from "@/components/doctor-reviews";
 import { RequireRole } from "@/components/guard";
 import { Button, Card, Loading, Notice, StatusPill } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
@@ -144,6 +145,8 @@ function DoctorDetailInner() {
           </div>
         </dl>
       </Card>
+
+      <DoctorReviews doctorId={doctor.id} />
 
       <CrisisBanner />
 

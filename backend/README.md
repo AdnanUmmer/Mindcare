@@ -72,6 +72,11 @@ Lint and format: `ruff check .` and `black .`
 | `GET sessions/<booking>/`, `POST sessions/<booking>/join/`, `GET/POST sessions/<booking>/messages/`, WebSocket `ws/sessions/<booking>/` | that booking's client and doctor |
 | `GET/POST doctor/bookings/<booking>/notes/`, `POST doctor/notes/<id>/amend/` | the doctor who wrote them |
 | `GET doctor/calendar/`, `POST doctor/calendar/connect/`, `GET doctor/calendar/callback/`, `POST doctor/calendar/disconnect/` | doctor |
+| `POST client/bookings/<id>/review/`, `GET doctors/<id>/reviews/` | client |
+| `GET doctor/reviews/` | doctor |
+| `GET admin/reviews/?hidden=`, `POST admin/reviews/<booking>/{hide,unhide}/` | admin |
+| `GET/POST me/data-requests/`, `GET me/data-requests/<id>/export/` | client or doctor (own requests only) |
+| `GET admin/data-requests/?status=`, `POST admin/data-requests/<id>/{complete,reject,correct}/` | admin |
 | `GET/POST admin/settings/`, `GET/POST admin/cancellation-rules/` (POST creates a new version), `GET/POST admin/languages/`, `PATCH admin/languages/<code>/`, `GET/POST admin/specialties/`, `PATCH admin/specialties/<slug>/`, `PATCH admin/doctors/<id>/practice/`, `POST admin/clients/search/`, `GET admin/clients/<id>/`, `GET admin/audit-log/?action=&actor=&target_id=&before_seq=&limit=` | admin |
 
 ## Scheduling assumptions (Milestone 3) [CONFIRM]
@@ -173,3 +178,35 @@ doctor removes MindCare's access in Google, the app shows "connect again".
 Setup: create an OAuth client (type "Web application") in Google Cloud. Set the redirect
 URI to `https://<your-site>/api/v1/doctor/calendar/callback/` and put the client ID,
 secret and redirect URI in the environment.
+
+## Reviews and DPDP (Milestone 8)
+
+Decisions of 2026-11-28: reviews are shown as "Verified client"; admins can hide a review
+with a reason but never edit it; data exports are automatic and only the requester can
+download them (clients get their doctors' notes this way); erasure anonymises now and
+purges clinical records after the retention period; clients and doctors can both make
+requests.
+
+- **Reviews:** one per completed session, within 30 days, no editing. The public view
+  shows the month only, so a review can't be matched to a session time. Averages count
+  visible reviews only.
+- **Access:** the export is built straight away. It's stored encrypted (document keyring)
+  and downloadable by the requester for `DATA_EXPORT_DAYS` (7); an hourly job deletes
+  expired files. Admins see that a request happened, never its contents. Clinical
+  content is read through `clinical.services.export_for_client`, which only the client
+  can call.
+- **Correction:** the client or doctor describes it, and an admin applies it (name,
+  email, phone, DOB) or replies.
+- **Erasure:** needs the password and is refused while sessions are upcoming. It
+  happens straight away:
+  - name, email, phone, DOB and display name are wiped, the blind indexes are freed and
+    the password is made unusable
+  - MFA devices, language alerts and preferences are removed
+  - review text is removed (the rating stays)
+  - a doctor's Google Calendar is disconnected
+  - notes, chat and payment records stay, linked only to the anonymised account
+- **Purge:** daily, `purge_expired_clinical_records` crypto-shreds pairs whose client was
+  erased more than `CLINICAL_RETENTION_DAYS` (3 years, to confirm with a lawyer) ago. It
+  empties the wrapped data key and deletes the notes and chat. This is the only code that
+  deletes clinical rows.
+- **Breach response:** see `docs/BREACH_RESPONSE.md` (draft).

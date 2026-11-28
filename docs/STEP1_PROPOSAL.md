@@ -218,7 +218,8 @@ Not blocking Step 2, needed later:
    auto-complete after 24 hours.
 6. ~~Clinical note visibility~~ **DECIDED 2026-11-28:** only the writing doctor reads notes;
    the client gets them through a DPDP access request; no sharing between doctors.
-7. Review moderation: can admin hide abusive reviews?
+7. ~~Review moderation~~ **DECIDED 2026-11-28:** admins can hide (never edit) a review with
+   a reason.
 8. PRD [CONFIRM] items: languages, cancellation numbers, minor consent flow.
 
 ---
@@ -292,3 +293,18 @@ live:
 29. **Celery in production:** one worker and exactly one beat process, both pointed at the
     same Redis as chat. Nothing has run against a real Redis or Google yet; it's tested with
     eager tasks and a fake Google.
+
+Milestone 8, reviews and DPDP (branch `m8-reviews-dpdp`). Decided 2026-11-28: admins hide
+reviews with a reason; exports are automatic and client-only, including notes; erasure
+anonymises now and purges later; clients and doctors can both make requests.
+
+For the lawyer before launch:
+30. **Retention periods:** clinical records are kept 3 years after erasure
+    (`CLINICAL_RETENTION_DAYS`). Payment records are kept indefinitely but linked only to
+    the anonymised account. Confirm both, including GST/tax rules for payment records.
+31. **Response time:** the admin screen shows a 30-day "answer by" date for requests.
+    Confirm it against the DPDP Rules.
+32. **Breach plan:** `docs/BREACH_RESPONSE.md` is a draft. Confirm the CERT-In 6-hour and
+    DPDP Board notification timings, and name the people responsible.
+33. **Consent withdrawal:** withdrawing consent to processing is handled as erasure today.
+    Confirm that's acceptable, or whether a separate "withdraw consent" flow is needed.

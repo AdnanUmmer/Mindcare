@@ -86,6 +86,8 @@ class Booking(models.Model):
     outcome_marked_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
     )
+    # The doctor's Google Calendar event ("Session", no details). Blank if none.
+    google_event_id = models.CharField(max_length=128, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 

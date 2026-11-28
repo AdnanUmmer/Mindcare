@@ -43,6 +43,7 @@ INSTALLED_APPS = [
     "channels",
     "apps.clinical",
     "apps.consultations",
+    "apps.calendar_sync",
 ]
 
 MIDDLEWARE = [
@@ -224,3 +225,23 @@ SESSION_OPENS_BEFORE_MINUTES = 10
 SESSION_CLOSES_AFTER_MINUTES = 10
 CLINICAL_NOTE_MAX_CHARS = 20000
 CHAT_MESSAGE_MAX_CHARS = 4000
+
+# --- Scheduler (Celery) ------------------------------------------------------------
+CELERY_BROKER_URL = _REDIS_URL or "memory://"
+CELERY_RESULT_BACKEND = None
+CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
+CELERY_TASK_EAGER_PROPAGATES = True
+CELERY_TASK_IGNORE_RESULT = True
+CELERY_TIMEZONE = "UTC"
+CELERY_BEAT_SCHEDULE = {
+    "expire-booking-holds": {"task": "apps.bookings.tasks.expire_holds", "schedule": 5 * 60},
+    "complete-sessions": {"task": "apps.bookings.tasks.complete_sessions", "schedule": 10 * 60},
+    "retry-settlements": {"task": "apps.bookings.tasks.retry_settlements", "schedule": 15 * 60},
+    "retry-calendar": {"task": "apps.calendar_sync.tasks.retry_unsynced", "schedule": 15 * 60},
+}
+
+# --- Google Calendar (doctor's own calendar only) ------------------------------------
+GOOGLE_OAUTH_CLIENT_ID = env("GOOGLE_OAUTH_CLIENT_ID", default="")
+GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
+# e.g. https://app.example.in/api/v1/doctor/calendar/callback/ (must match Google's console)
+GOOGLE_OAUTH_REDIRECT_URI = env("GOOGLE_OAUTH_REDIRECT_URI", default="")

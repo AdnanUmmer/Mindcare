@@ -3,6 +3,7 @@ from django.urls import include, path
 from apps.accounts import admin_views as account_admin
 from apps.audit.views import AuditLogView
 from apps.bookings import urls as booking_urls
+from apps.calendar_sync.urls import doctor_urlpatterns as calendar_doctor_urlpatterns
 from apps.catalog import admin_views as catalog_admin
 from apps.clients.urls import client_urlpatterns, directory_urlpatterns
 from apps.clinical.urls import doctor_urlpatterns as clinical_doctor_urlpatterns
@@ -31,6 +32,7 @@ urlpatterns = [
     path("api/v1/doctor/", include(doctor_urlpatterns)),
     path("api/v1/doctor/", include(booking_urls.doctor_urlpatterns)),
     path("api/v1/doctor/", include(clinical_doctor_urlpatterns)),
+    path("api/v1/doctor/", include(calendar_doctor_urlpatterns)),
     path("api/v1/sessions/", include("apps.consultations.urls")),
     path("api/v1/doctor/availability/", include("apps.scheduling.urls")),
     path("api/v1/client/", include(client_urlpatterns)),

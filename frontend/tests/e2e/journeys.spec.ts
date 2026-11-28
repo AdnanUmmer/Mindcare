@@ -328,6 +328,13 @@ test("the doctor sees the session without client contact details and cancels it"
   const past = page.locator("section", { has: page.getByRole("heading", { name: "Past" }) });
   await expect(past.getByText("Cancelled by you", { exact: true })).toBeVisible();
   await expect(past.getByText("Cancelled by client", { exact: true })).toBeVisible();
+
+  // Calendar page explains exactly what goes into Google (no Google keys in tests).
+  await page.getByRole("link", { name: "Calendar" }).click();
+  await expect(
+    page.getByText("No client name, contact details or anything else about the client."),
+  ).toBeVisible();
+  await expect(page.getByText("Calendar sync isn't available yet.")).toBeVisible();
   await logOut(page);
 });
 

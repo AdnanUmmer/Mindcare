@@ -282,3 +282,13 @@ Before going live:
     allows WebSockets, and the clinical master key in KMS (not an env var).
 27. **DPDP access requests** (how a client gets their notes) aren't built. That's needed
     before launch, since it's the only way clients see their notes.
+
+Milestone 7, scheduler and Google Calendar (branch `m7-scheduler-calendar`). Before going
+live:
+28. **Google OAuth verification:** `calendar.events` is a "sensitive" scope. Until Google
+    verifies the app, which can take a few weeks, only up to 100 test users can connect and
+    they see an "unverified app" warning. Start verification early. It needs a privacy
+    policy URL and a home page.
+29. **Celery in production:** one worker and exactly one beat process, both pointed at the
+    same Redis as chat. Nothing has run against a real Redis or Google yet; it's tested with
+    eager tasks and a fake Google.

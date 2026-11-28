@@ -223,6 +223,22 @@ def _locked(booking: Booking) -> Booking:
     return Booking.objects.select_for_update().get(pk=booking.pk)
 
 
+# Saved when a booking ends. Not google_event_id, which the calendar sync owns.
+_END_FIELDS = [
+    "status",
+    "charge_paise",
+    "settled_at",
+    "cancelled_at",
+    "cancelled_by",
+    "cancel_reason_code",
+    "fee_override_reason",
+    "fee_override_by",
+    "outcome_reason",
+    "outcome_marked_by",
+    "updated_at",
+]
+
+
 def _end(
     booking: Booking,
     *,
@@ -236,7 +252,7 @@ def _end(
     booking.status = status
     booking.charge_paise = charge
     booking.settled_at = None
-    booking.save()
+    booking.save(update_fields=_END_FIELDS)
     audit(
         action,
         request=request,
@@ -245,6 +261,9 @@ def _end(
         metadata={"to_status": status, "amount_paise": charge, **(metadata or {})},
     )
     payments.try_settle(booking, initiated_by=actor)
+    from apps.calendar_sync.services import queue_sync
+
+    queue_sync(booking.pk)
     booking.refresh_from_db()
     return booking
 

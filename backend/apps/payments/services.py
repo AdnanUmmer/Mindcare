@@ -112,6 +112,10 @@ def record_capture(payment: Payment, payment_id: str) -> str:
         confirmed = bookings.activate_after_payment(payment.booking)
 
     booking = Booking.objects.get(pk=payment.booking_id)
+    if confirmed:
+        from apps.calendar_sync.services import queue_sync
+
+        queue_sync(booking.pk)
     try:
         if confirmed:
             ensure_transfer(booking)

@@ -71,6 +71,7 @@ Lint and format: `ruff check .` and `black .`
 | `POST payments/razorpay/webhook/` | Razorpay (HMAC signature, no session) |
 | `GET sessions/<booking>/`, `POST sessions/<booking>/join/`, `GET/POST sessions/<booking>/messages/`, WebSocket `ws/sessions/<booking>/` | that booking's client and doctor |
 | `GET/POST doctor/bookings/<booking>/notes/`, `POST doctor/notes/<id>/amend/` | the doctor who wrote them |
+| `GET doctor/calendar/`, `POST doctor/calendar/connect/`, `GET doctor/calendar/callback/`, `POST doctor/calendar/disconnect/` | doctor |
 | `GET/POST admin/settings/`, `GET/POST admin/cancellation-rules/` (POST creates a new version), `GET/POST admin/languages/`, `PATCH admin/languages/<code>/`, `GET/POST admin/specialties/`, `PATCH admin/specialties/<slug>/`, `PATCH admin/doctors/<id>/practice/`, `POST admin/clients/search/`, `GET admin/clients/<id>/`, `GET admin/audit-log/?action=&actor=&target_id=&before_seq=&limit=` | admin |
 
 ## Scheduling assumptions (Milestone 3) [CONFIRM]
@@ -107,13 +108,10 @@ otherwise it auto-completes 24 hours after the end.
   Doctor cancellations take a reason code, not free text. Admin override notes stay on
   the booking and never go into the audit log.
 
-### Scheduled jobs (no scheduler is set up yet; run these from cron or Celery beat)
+### Scheduled jobs
 
-| Command | How often |
-|---|---|
-| `python manage.py expire_booking_holds` | every 5 minutes |
-| `python manage.py retry_settlements` | every 15 minutes |
-| `python manage.py complete_past_bookings` | hourly |
+Celery beat runs these (see Milestone 7). The management commands do the same
+work by hand: `expire_booking_holds`, `retry_settlements`, `complete_past_bookings`.
 
 ## Sessions, chat and notes (Milestone 6)
 
@@ -145,3 +143,33 @@ session both people joined completes at its end time.
   balancer, with WebSocket upgrades enabled for `/api/v1/ws/`.
 - **Completion:** `complete_past_bookings` now completes sessions both people joined at
   their end time. Run it every 10 minutes.
+
+## Scheduler and Google Calendar (Milestone 7)
+
+**Celery** (Redis broker, `REDIS_URL`). Run a worker and one beat process:
+
+```powershell
+celery -A config worker --pool=solo -l info   # --pool=solo is needed on Windows only
+celery -A config beat -l info
+```
+
+| Task | Every |
+|---|---|
+| `apps.bookings.tasks.expire_holds` | 5 minutes |
+| `apps.bookings.tasks.complete_sessions` | 10 minutes |
+| `apps.bookings.tasks.retry_settlements` | 15 minutes |
+| `apps.calendar_sync.tasks.retry_unsynced` | 15 minutes |
+
+Run exactly one beat process. Each task is safe to repeat.
+
+**Google Calendar.** The doctor connects their own calendar from Calendar in the app. The
+OAuth scope is `calendar.events` only. Only the refresh token is stored, encrypted with the
+PII keyring. Each confirmed booking adds an event titled "Session" at the booked time, with
+no guests, no client details and no session type, marked private. Cancelled and expired
+bookings remove theirs. Disconnecting removes upcoming events and revokes the token.
+Google problems never block a booking: the event is retried every 15 minutes. If the
+doctor removes MindCare's access in Google, the app shows "connect again".
+
+Setup: create an OAuth client (type "Web application") in Google Cloud. Set the redirect
+URI to `https://<your-site>/api/v1/doctor/calendar/callback/` and put the client ID,
+secret and redirect URI in the environment.

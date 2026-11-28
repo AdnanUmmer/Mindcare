@@ -473,4 +473,15 @@ test("a live chat session: messages arrive instantly, notes stay with the doctor
   expect(queue).toContain("access");
   expect(queue).not.toContain(secret);
   expect(queue).not.toContain(note);
+
+  // Payouts and reports: the doctor's money on hold, the admin's numbers, no client data.
+  await doctor.goto("/doctor/earnings");
+  await expect(doctor.getByText(/waiting to be released/)).toBeVisible();
+  await admin.goto("/admin/reports");
+  await expect(admin.getByText("Completed sessions")).toBeVisible();
+  await expect(admin.getByText("On hold now")).toBeVisible();
+  const report = await (
+    await apiCall(admin, "get", "/api/v1/admin/reports/summary/?from=2026-01-01&to=2026-12-31")
+  ).text();
+  expect(report).not.toContain(CLIENT.email);
 });

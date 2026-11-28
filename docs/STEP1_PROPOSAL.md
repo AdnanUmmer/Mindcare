@@ -308,3 +308,13 @@ For the lawyer before launch:
     DPDP Board notification timings, and name the people responsible.
 33. **Consent withdrawal:** withdrawing consent to processing is handled as erasure today.
     Confirm that's acceptable, or whether a separate "withdraw consent" flow is needed.
+
+Milestone 9, payouts and reports (branch `m9-payouts-reports`). "Weekly payouts" is a
+weekly statement; Razorpay releases each doctor's share when the session ends. For your
+accountant:
+34. **Statement format:** check that the CSV columns suit your books (week, doctor,
+    Razorpay linked account, sessions, charged, commission, doctor net, all in INR).
+    Whether commission invoices to doctors and GST on commission are needed is a
+    question for the CA.
+35. **Settlement timing:** set the payout schedule for linked accounts in the Razorpay
+    dashboard, for example weekly, so bank transfers line up with the statements.

@@ -46,6 +46,7 @@ INSTALLED_APPS = [
     "apps.calendar_sync",
     "apps.reviews",
     "apps.privacy",
+    "apps.payouts",
 ]
 
 MIDDLEWARE = [
@@ -228,6 +229,8 @@ SESSION_CLOSES_AFTER_MINUTES = 10
 CLINICAL_NOTE_MAX_CHARS = 20000
 CHAT_MESSAGE_MAX_CHARS = 4000
 
+from celery.schedules import crontab  # noqa: E402
+
 # --- Scheduler (Celery) ------------------------------------------------------------
 CELERY_BROKER_URL = _REDIS_URL or "memory://"
 CELERY_RESULT_BACKEND = None
@@ -245,6 +248,11 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 24 * 60 * 60,
     },
     "purge-exports": {"task": "apps.privacy.tasks.purge_expired_exports", "schedule": 60 * 60},
+    # Monday 03:00 India time (Sunday 21:30 UTC): statements for the week just ended.
+    "weekly-statements": {
+        "task": "apps.payouts.tasks.build_weekly_statements",
+        "schedule": crontab(minute=30, hour=21, day_of_week=0),
+    },
 }
 
 # --- Google Calendar (doctor's own calendar only) ------------------------------------

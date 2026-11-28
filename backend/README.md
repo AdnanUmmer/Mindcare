@@ -77,6 +77,8 @@ Lint and format: `ruff check .` and `black .`
 | `GET admin/reviews/?hidden=`, `POST admin/reviews/<booking>/{hide,unhide}/` | admin |
 | `GET/POST me/data-requests/`, `GET me/data-requests/<id>/export/` | client or doctor (own requests only) |
 | `GET admin/data-requests/?status=`, `POST admin/data-requests/<id>/{complete,reject,correct}/` | admin |
+| `GET doctor/payouts/`, `GET doctor/payouts/<id>/` | doctor (own statements) |
+| `GET admin/payouts/?week=`, `GET admin/payouts/export.csv?week=`, `GET admin/reports/summary/?from=&to=` | admin |
 | `GET/POST admin/settings/`, `GET/POST admin/cancellation-rules/` (POST creates a new version), `GET/POST admin/languages/`, `PATCH admin/languages/<code>/`, `GET/POST admin/specialties/`, `PATCH admin/specialties/<slug>/`, `PATCH admin/doctors/<id>/practice/`, `POST admin/clients/search/`, `GET admin/clients/<id>/`, `GET admin/audit-log/?action=&actor=&target_id=&before_seq=&limit=` | admin |
 
 ## Scheduling assumptions (Milestone 3) [CONFIRM]
@@ -164,6 +166,9 @@ celery -A config beat -l info
 | `apps.bookings.tasks.complete_sessions` | 10 minutes |
 | `apps.bookings.tasks.retry_settlements` | 15 minutes |
 | `apps.calendar_sync.tasks.retry_unsynced` | 15 minutes |
+| `apps.privacy.tasks.purge_expired_exports` | hourly |
+| `apps.privacy.tasks.purge_expired_clinical_records` | daily |
+| `apps.payouts.tasks.build_weekly_statements` | Mondays 03:00 India time |
 
 Run exactly one beat process. Each task is safe to repeat.
 
@@ -210,3 +215,27 @@ requests.
   empties the wrapped data key and deletes the notes and chat. This is the only code that
   deletes clinical rows.
 - **Breach response:** see `docs/BREACH_RESPONSE.md` (draft).
+
+## Payouts and reports (Milestone 9)
+
+Razorpay Route moves each doctor's share when the session settles (decision of
+2026-11-28). "Weekly payouts" (PRD §5) is a weekly **statement**:
+
+- **Statements:** every Monday at 03:00 India time, `build_weekly_statements` creates one
+  per doctor for the week just ended (Monday to Sunday, India time). Each line is a
+  booking: charge, MindCare commission (also taken on cancellation and no-show fees),
+  and the doctor's net. If a fee changes after its week's statement, for example an
+  admin lowering a no-show fee, the difference appears as an "adjustment" line the
+  following week. Building a week twice does nothing. To backfill a week:
+  `python manage.py build_payout_statements --week 2026-01-05`.
+- **Doctors** see their statements and line items (date, session type, amounts), never
+  who the session was with, plus the money still on hold for sessions that haven't
+  finished.
+- **Admins** see a report for any range up to a year:
+  - sessions, by start time
+  - money (charged, commission, doctors' share), by settlement time
+  - refunds
+  - the total on hold now
+
+  They also see each week's statements, with a CSV for accounting. CSV cells that look
+  like spreadsheet formulas are neutralised.

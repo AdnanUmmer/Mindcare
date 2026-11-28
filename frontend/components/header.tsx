@@ -20,6 +20,7 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/doctor/availability", label: "Availability" },
     { href: "/doctor/calendar", label: "Calendar" },
     { href: "/doctor/reviews", label: "Reviews" },
+    { href: "/doctor/earnings", label: "Earnings" },
     { href: "/privacy", label: "Your data" },
   ],
   admin: [
@@ -27,6 +28,7 @@ const NAV: Record<Role, { href: string; label: string }[]> = {
     { href: "/admin/bookings", label: "Sessions" },
     { href: "/admin/reviews", label: "Reviews" },
     { href: "/admin/data-requests", label: "Data requests" },
+    { href: "/admin/reports", label: "Reports" },
     { href: "/admin/settings", label: "Settings" },
     { href: "/admin/audit-log", label: "Audit log" },
   ],

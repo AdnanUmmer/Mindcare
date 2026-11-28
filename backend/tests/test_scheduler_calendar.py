@@ -125,7 +125,11 @@ def paid_booking(
 def test_beat_schedule_runs_every_job() -> None:
     from django.conf import settings
 
-    schedule = {v["task"]: v["schedule"] for v in settings.CELERY_BEAT_SCHEDULE.values()}
+    schedule = {
+        v["task"]: v["schedule"]
+        for v in settings.CELERY_BEAT_SCHEDULE.values()
+        if v["task"] != "apps.payouts.tasks.build_weekly_statements"  # crontab, own test
+    }
     assert schedule == {
         "apps.bookings.tasks.expire_holds": 5 * 60,
         "apps.bookings.tasks.complete_sessions": 10 * 60,

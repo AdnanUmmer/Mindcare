@@ -1,0 +1,231 @@
+/**
+ * End-to-end journeys against the real Django API (fresh database each run).
+ * Doctor signs up and submits credentials → admin verifies → doctor sets hours →
+ * client finds them by language. Permission boundaries are checked along the way.
+ */
+import { expect, test } from "@playwright/test";
+
+import { enrolMfa, freshTotp, logIn, logOut, PDF, PNG } from "./helpers";
+
+const DOCTOR = {
+  name: "Dr Meera Nair",
+  email: "meera@e2e.test",
+  phone: "9000000002",
+  password: "e2e doctor password",
+};
+const CLIENT = {
+  name: "Asha K",
+  email: "asha@e2e.test",
+  phone: "9000000003",
+  password: "e2e client password",
+};
+const ADMIN = { email: "admin@e2e.test", password: "e2e admin password" };
+
+test.describe.configure({ mode: "serial" });
+
+const used = new Set<string>();
+let doctorSecret = "";
+
+test("signed-out visitors are sent to login from private pages", async ({ page }) => {
+  for (const path of ["/doctor", "/admin/doctors", "/client/search"]) {
+    await page.goto(path);
+    await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(path)}`));
+  }
+  // And the API itself refuses them, whatever the UI does.
+  const res = await page.request.get("/api/v1/admin/doctors/");
+  expect(res.status()).toBe(403);
+});
+
+test("a doctor signs up, sets up MFA and submits credentials", async ({ page }) => {
+  await page.goto("/register/doctor");
+  await page.getByLabel("I am a").selectOption("psychologist");
+  await page.getByLabel("Full name").fill(DOCTOR.name);
+  await page.getByLabel("Email").fill(DOCTOR.email);
+  await page.getByLabel("Mobile number").fill(DOCTOR.phone);
+  await page.getByLabel("Password").fill(DOCTOR.password);
+  await page.getByLabel(/terms of use/).check();
+  await page.getByLabel(/privacy policy/).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  // MFA is mandatory for doctors: nothing else is reachable first.
+  doctorSecret = await enrolMfa(page, used);
+  await expect(page).toHaveURL(/\/doctor$/);
+  await expect(page.getByText("Not submitted yet")).toBeVisible();
+
+  // Submitting too early lists what's missing.
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await expect(page.getByText("Still needed")).toBeVisible();
+  await expect(page.getByText("Your registration number")).toBeVisible();
+
+  await page.getByLabel("Highest qualification").fill("M.Phil Clinical Psychology");
+  await page.getByLabel("Registration body").selectOption("rci");
+  await page.getByLabel("Registration number").fill("A12345");
+  await page
+    .getByRole("group", { name: "Languages you can hold sessions in" })
+    .getByText("Hindi", { exact: true })
+    .click();
+  await page.getByRole("group", { name: "Specialties" }).getByText("Anxiety and stress").click();
+  await page.getByLabel("Video session fee (₹, 50 minutes)").fill("100");
+  await page.getByLabel("About you").fill("I work gently and at your pace.");
+  await page.getByRole("button", { name: "Save details" }).click();
+  // ₹100 is below the admin-set floor.
+  await expect(page.getByText(/Fee must be between ₹399 and ₹2,000/)).toBeVisible();
+  await page.getByLabel("Video session fee (₹, 50 minutes)").fill("699");
+  await page.getByRole("button", { name: "Save details" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
+  const uploads: [string, Buffer, string][] = [
+    ["Degree certificate", PDF, "degree.pdf"],
+    ["Registration certificate", PDF, "rci.pdf"],
+    ["Government ID", PNG, "id.png"],
+    ["Profile photo", PNG, "photo.png"],
+  ];
+  for (const [label, content, name] of uploads) {
+    const row = page.locator("li", { hasText: label });
+    await row.locator('input[type="file"]').setInputFiles({
+      name,
+      mimeType: name.endsWith(".pdf") ? "application/pdf" : "image/png",
+      buffer: content,
+    });
+    await expect(row.getByText(/^Uploaded /)).toBeVisible();
+  }
+
+  // A file that isn't really a PDF or image is refused.
+  const degree = page.locator("li", { hasText: "Degree certificate" });
+  await degree.locator('input[type="file"]').setInputFiles({
+    name: "fake.pdf",
+    mimeType: "application/pdf",
+    buffer: Buffer.from("not really a pdf"),
+  });
+  await expect(degree.getByText("Please upload a PDF, JPEG or PNG.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Submit for review" }).click();
+  await expect(page.getByText("Waiting for review", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Highest qualification")).toBeDisabled();
+  await logOut(page);
+});
+
+test("an admin enrols MFA, reviews documents and approves the doctor", async ({ page }) => {
+  await logIn(page, ADMIN.email, ADMIN.password);
+  await enrolMfa(page, used);
+  await expect(page).toHaveURL(/\/admin\/doctors$/);
+
+  await page.getByRole("link", { name: DOCTOR.name }).click();
+  await expect(page.getByRole("heading", { name: DOCTOR.name })).toBeVisible();
+  // exact: the queue page stays mounted (hidden) after navigating, with this number in it.
+  await expect(page.getByText("A12345", { exact: true })).toBeVisible();
+  // Verification screens never show the doctor's contact details.
+  await expect(page.getByText(DOCTOR.email)).toHaveCount(0);
+  await expect(page.getByText(DOCTOR.phone)).toHaveCount(0);
+
+  const href = await page
+    .getByRole("link", { name: /Open.*Degree certificate/ })
+    .getAttribute("href");
+  const file = await page.request.get(href!);
+  expect(file.status()).toBe(200);
+  expect((await file.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+  // Rejecting needs a reason; cancel and approve instead.
+  await page.getByRole("button", { name: "Reject" }).click();
+  await expect(page.getByRole("button", { name: "Confirm: reject" })).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: "Approve" }).click();
+  await page.getByRole("button", { name: "Confirm: approve" }).click();
+  await expect(page.getByText("Approved").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Suspend" })).toBeVisible();
+
+  // The approval is in the audit log, without personal details.
+  await page.getByRole("link", { name: "Audit log" }).click();
+  await expect(page.getByRole("cell", { name: "doctor.approve" })).toBeVisible();
+  await expect(page.getByText(DOCTOR.email)).toHaveCount(0);
+  await logOut(page);
+});
+
+test("the approved doctor sets weekly hours and can't open client pages", async ({ page }) => {
+  await logIn(page, DOCTOR.email, DOCTOR.password);
+  await expect(page).toHaveURL(/\/mfa\/verify/);
+  await page.getByLabel("6-digit code").fill(await freshTotp(doctorSecret, used));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/doctor$/);
+  await expect(page.getByText("You're verified.")).toBeVisible();
+
+  await page.getByRole("link", { name: "Availability" }).click();
+  const tomorrow = new Intl.DateTimeFormat("en-US", {
+    weekday: "long",
+    timeZone: "Asia/Kolkata",
+  }).format(new Date(Date.now() + 24 * 3600 * 1000));
+  await page.getByLabel("Day", { exact: true }).selectOption({ label: tomorrow });
+  await page.getByLabel("From").first().fill("10:00");
+  await page.getByLabel("Until").first().fill("13:00");
+  await page.getByRole("button", { name: "Add window" }).click();
+  await expect(
+    page.getByRole("button", { name: `Remove ${tomorrow}, 10:00 to 13:00` }),
+  ).toBeVisible();
+
+  await page.goto("/client/search");
+  await expect(page).toHaveURL(/\/doctor$/);
+  const api = await page.request.post("/api/v1/doctors/search/", {
+    data: { languages: ["hi"] },
+    headers: {
+      "X-CSRFToken": (await page.context().cookies()).find((c) => c.name === "csrftoken")!.value,
+    },
+  });
+  expect(api.status()).toBe(403);
+  await logOut(page);
+});
+
+test("a client finds the doctor by language and sees open times", async ({ page }) => {
+  await page.goto("/register/client");
+  await page.getByLabel("Full name").fill(CLIENT.name);
+  await page.getByLabel("Email").fill(CLIENT.email);
+  await page.getByLabel("Mobile number").fill(CLIENT.phone);
+  await page.getByLabel("Date of birth").fill("1995-05-05");
+  await page.getByLabel("Password").fill(CLIENT.password);
+  await page.getByLabel(/terms of use/).check();
+  await page.getByLabel(/privacy policy/).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  // MFA is optional for clients: straight to search.
+  await expect(page).toHaveURL(/\/client\/search/);
+  await expect(page.getByRole("heading", { name: "Need help right now?" })).toBeVisible();
+
+  // Nobody speaks Tamil yet: clear message and an offer to be told.
+  const languages = page.getByRole("group", { name: "Session language" });
+  await languages.getByText("Tamil", { exact: true }).click();
+  await page.getByRole("button", { name: "Search" }).click();
+  await expect(page.getByText(/don't have doctors who speak Tamil yet/)).toBeVisible();
+  await page.getByRole("button", { name: "Let me know when one joins" }).click();
+  await expect(page.getByText("We'll let you know when one joins.")).toBeVisible();
+
+  // Hindi matches. Search filters go in the request body, never the URL.
+  await languages.getByText("Tamil", { exact: true }).click();
+  await languages.getByText("Hindi", { exact: true }).click();
+  const [request] = await Promise.all([
+    page.waitForRequest((r) => r.url().includes("/doctors/search/")),
+    page.getByRole("button", { name: "Search" }).click(),
+  ]);
+  expect(request.method()).toBe("POST");
+  expect(request.url()).not.toContain("hi");
+  await expect(page.getByRole("link", { name: DOCTOR.name, exact: true })).toBeVisible();
+  await expect(page.getByText("₹699", { exact: true })).toBeVisible();
+
+  await page.getByRole("link", { name: `View profile of ${DOCTOR.name}` }).click();
+  await expect(page.getByRole("heading", { name: DOCTOR.name })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Need help right now?" })).toBeVisible();
+  await expect(page.getByText("Open times (India time)")).toBeVisible();
+  await expect(page.getByText(/10:00\s*am/i).first()).toBeVisible();
+  // The client never sees the doctor's contact details.
+  const html = await page.content();
+  expect(html).not.toContain(DOCTOR.email);
+  expect(html).not.toContain(DOCTOR.phone);
+
+  await page.getByRole("button", { name: "Make this my doctor" }).click();
+  await expect(page.getByText("My doctor", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Remove as my doctor" })).toBeVisible();
+
+  // Clients can't reach admin or doctor screens, or their APIs.
+  await page.goto("/admin/doctors");
+  await expect(page).toHaveURL(/\/client\/search/);
+  expect((await page.request.get("/api/v1/admin/doctors/")).status()).toBe(403);
+  expect((await page.request.get("/api/v1/doctor/profile/")).status()).toBe(403);
+});

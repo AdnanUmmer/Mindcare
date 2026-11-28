@@ -1,0 +1,64 @@
+import { createHmac } from "node:crypto";
+
+import { expect, type Page } from "@playwright/test";
+
+/** RFC 6238 TOTP, as an authenticator app would compute it. */
+export function totp(base32Secret: string, at: number = Date.now()): string {
+  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+  let bits = "";
+  for (const ch of base32Secret.replace(/=+$/, "").toUpperCase()) {
+    bits += alphabet.indexOf(ch).toString(2).padStart(5, "0");
+  }
+  const bytes = Buffer.from(bits.match(/.{8}/g)!.map((b) => parseInt(b, 2)));
+  const counter = Buffer.alloc(8);
+  counter.writeBigUInt64BE(BigInt(Math.floor(at / 1000 / 30)));
+  const hmac = createHmac("sha1", bytes).update(counter).digest();
+  const offset = hmac[hmac.length - 1]! & 0x0f;
+  const code = (hmac.readUInt32BE(offset) & 0x7fffffff) % 1_000_000;
+  return code.toString().padStart(6, "0");
+}
+
+/** A fresh TOTP code that won't be one the server has already accepted in this window. */
+export async function freshTotp(secret: string, used: Set<string>): Promise<string> {
+  for (;;) {
+    const code = totp(secret);
+    if (!used.has(code)) {
+      used.add(code);
+      return code;
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+}
+
+/** Go through the MFA setup screen; returns the TOTP secret. */
+export async function enrolMfa(page: Page, used: Set<string>): Promise<string> {
+  await expect(page).toHaveURL(/\/mfa\/setup/);
+  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByText("Can't scan? Enter this key instead").click();
+  const secret = (await page.locator("details code").textContent())!.trim();
+  await page.getByLabel("6-digit code").fill(await freshTotp(secret, used));
+  await page.getByRole("button", { name: "Confirm" }).click();
+  await expect(page.getByRole("heading", { name: "Save your backup codes" })).toBeVisible();
+  await page.getByRole("button", { name: /saved them/ }).click();
+  return secret;
+}
+
+export async function logIn(page: Page, identifier: string, password: string) {
+  await page.goto("/login");
+  await page.getByLabel("Email or mobile number").fill(identifier);
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Log in" }).click();
+}
+
+export async function logOut(page: Page) {
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+}
+
+// Tiny but valid file headers: the backend checks magic bytes, not extensions.
+export const PDF = Buffer.from("%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n");
+export const PNG = Buffer.from(
+  "89504e470d0a1a0a0000000d4948445200000001000000010806000000" +
+    "1f15c4890000000d49444154789c6360000000000200015e2c2e6b0000000049454e44ae426082",
+  "hex",
+);

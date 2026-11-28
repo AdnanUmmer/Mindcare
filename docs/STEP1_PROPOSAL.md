@@ -223,8 +223,12 @@ Not blocking Step 2, needed later:
 Built: Step 2 (auth, roles, MFA, doctor onboarding), M3 (availability, client profile,
 search), M4 (admin settings, catalog, doctor management, client accounts, audit log).
 Not started, per instructions: video, chat, payments. Blocked: bookings (need payments),
-reviews (need completed sessions), reminders (need email/SMS providers), frontend
-(Node.js is not installed on this machine).
+reviews (need completed sessions), reminders (need email/SMS providers).
+
+Frontend foundation (branch `frontend-foundation`): Next.js 16 screens for sign-up, login,
+MFA, doctor onboarding and availability, client preferences and search, and admin
+verification, settings and audit log. Covered by Vitest unit tests and Playwright journeys
+that run against the real API.
 
 Assumptions I made that need sign-off:
 9. **Under-18s are blocked at signup** until the guardian-consent flow is defined. The error
@@ -241,3 +245,9 @@ Assumptions I made that need sign-off:
     email/SMS waits for providers.
 16. **Admin can see client email/phone** in client management ("view account", PRD §6). Doctors
     and clients never see each other's.
+17. **Brand colours are placeholders.** The logo PDF only embeds a dark, colour-shifted
+    preview, so the exact navy, teal and mint hex values need the source artwork.
+18. **Terms and privacy text.** Sign-up records consent to versioned policies
+    ("2026-11-draft"), but there are no policy pages to link to yet.
+19. **Doctor profile screen shows open times read-only.** "Booking opens soon" until the
+    bookings and payments milestone.

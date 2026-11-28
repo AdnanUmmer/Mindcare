@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { RequireRole } from "@/components/guard";
 import { Button, Field, Loading, Notice, PageTitle } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
+import { loadErrorMessage, useLoad } from "@/lib/use-load";
 
 interface Entry {
   seq: number;
@@ -23,6 +24,13 @@ interface Page {
   next_before_seq: number | null;
 }
 
+function fetchPage(filter: string, before: number | null): Promise<Page> {
+  const qs = new URLSearchParams({ limit: "50" });
+  if (filter) qs.set("action", filter);
+  if (before !== null) qs.set("before_seq", String(before));
+  return api<Page>(`/admin/audit-log/?${qs}`);
+}
+
 export function AuditLog() {
   return <RequireRole roles={["admin"]}>{() => <AuditLogInner />}</RequireRole>;
 }
@@ -30,31 +38,37 @@ export function AuditLog() {
 function AuditLogInner() {
   const [action, setAction] = useState("");
   const [applied, setApplied] = useState("");
-  const [entries, setEntries] = useState<Entry[] | null>(null);
-  const [next, setNext] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // Older pages fetched with "Load older entries", for the filter they were fetched under.
+  const [older, setOlder] = useState<{ filter: string; page: Page } | null>(null);
+  const [moreError, setMoreError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const load = useCallback(async (filter: string, before: number | null) => {
+  const fetcher = useCallback(() => fetchPage(applied, null), [applied]);
+  const { data: first, error: firstError } = useLoad(fetcher, "Couldn't load the audit log.");
+
+  const extra = older?.filter === applied ? older.page : null;
+  const entries = first ? [...first.results, ...(extra?.results ?? [])] : null;
+  const next = extra ? extra.next_before_seq : (first?.next_before_seq ?? null);
+  const error = firstError ?? moreError;
+
+  async function loadOlder(before: number) {
     setBusy(true);
-    setError(null);
-    const qs = new URLSearchParams({ limit: "50" });
-    if (filter) qs.set("action", filter);
-    if (before !== null) qs.set("before_seq", String(before));
+    setMoreError(null);
     try {
-      const page = await api<Page>(`/admin/audit-log/?${qs}`);
-      setEntries((prev) => (before === null ? page.results : [...(prev ?? []), ...page.results]));
-      setNext(page.next_before_seq);
+      const page = await fetchPage(applied, before);
+      setOlder({
+        filter: applied,
+        page: {
+          results: [...(extra?.results ?? []), ...page.results],
+          next_before_seq: page.next_before_seq,
+        },
+      });
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't load the audit log.");
+      setMoreError(loadErrorMessage(err, "Couldn't load older entries."));
     } finally {
       setBusy(false);
     }
-  }, []);
-
-  useEffect(() => {
-    void load(applied, null);
-  }, [applied, load]);
+  }
 
   return (
     <div className="space-y-6">
@@ -65,6 +79,7 @@ function AuditLogInner() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          setMoreError(null);
           setApplied(action.trim());
         }}
         className="flex flex-wrap items-end gap-3"
@@ -138,7 +153,7 @@ function AuditLogInner() {
         </div>
       )}
       {next !== null && (
-        <Button variant="secondary" busy={busy} onClick={() => load(applied, next)}>
+        <Button variant="secondary" busy={busy} onClick={() => loadOlder(next)}>
           Load older entries
         </Button>
       )}

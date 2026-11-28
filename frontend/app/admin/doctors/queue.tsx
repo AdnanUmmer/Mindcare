@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { RequireRole } from "@/components/guard";
 import { Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
 import { BODY_LABELS, PRACTITIONER_LABELS, STATUS_LABELS } from "@/lib/labels";
 import type { AdminDoctorListItem, VerificationStatus } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 
 const TABS: { status: VerificationStatus | ""; label: string }[] = [
   { status: "submitted", label: "Waiting for review" },
@@ -26,16 +27,11 @@ export function Queue() {
 
 function QueueInner() {
   const [status, setStatus] = useState<VerificationStatus | "">("submitted");
-  const [doctors, setDoctors] = useState<AdminDoctorListItem[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setDoctors(null);
-    setError(null);
-    api<AdminDoctorListItem[]>(`/admin/doctors/${status ? `?status=${status}` : ""}`)
-      .then(setDoctors)
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Couldn't load doctors."));
-  }, [status]);
+  const fetcher = useCallback(
+    () => api<AdminDoctorListItem[]>(`/admin/doctors/${status ? `?status=${status}` : ""}`),
+    [status],
+  );
+  const { data: doctors, error } = useLoad(fetcher, "Couldn't load doctors.");
 
   return (
     <div className="space-y-6">

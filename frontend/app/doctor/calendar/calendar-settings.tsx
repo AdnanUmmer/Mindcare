@@ -1,12 +1,13 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { RequireRole } from "@/components/guard";
 import { Button, Card, Loading, Notice, PageTitle } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
 interface CalendarStatus {
@@ -22,19 +23,16 @@ export function CalendarSettings() {
 
 function Inner() {
   const params = useSearchParams();
-  const [status, setStatus] = useState<CalendarStatus | null>(null);
+  const fetcher = useCallback(() => api<CalendarStatus>("/doctor/calendar/"), []);
+  const {
+    data: status,
+    error: loadError,
+    setData: setStatus,
+  } = useLoad(fetcher, "We couldn't load your calendar settings.");
   const [confirming, setConfirming] = useState(false);
   const connect = useSubmit();
   const disconnect = useSubmit();
   const result = params.get("connected");
-
-  const load = useCallback(async () => {
-    setStatus(await api<CalendarStatus>("/doctor/calendar/"));
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   async function onConnect() {
     const res = await connect.run(() =>
@@ -53,6 +51,7 @@ function Inner() {
     }
   }
 
+  if (loadError) return <Notice tone="error">{loadError}</Notice>;
   if (!status) return <Loading />;
 
   return (

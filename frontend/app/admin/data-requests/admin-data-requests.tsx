@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { RequireRole } from "@/components/guard";
 import { Button, Field, Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
 interface AdminDataRequest {
@@ -32,15 +33,10 @@ export function AdminDataRequests() {
 }
 
 function Inner() {
-  const [items, setItems] = useState<AdminDataRequest[] | null>(null);
-  const load = useCallback(
-    async () => setItems(await api<AdminDataRequest[]>("/admin/data-requests/")),
-    [],
-  );
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const fetcher = useCallback(() => api<AdminDataRequest[]>("/admin/data-requests/"), []);
+  const { data: items, error, reload: load } = useLoad(fetcher, "Couldn't load data requests.");
 
+  if (error && !items) return <Notice tone="error">{error}</Notice>;
   if (!items) return <Loading />;
   const pending = items.filter((r) => r.status === "pending");
   const done = items.filter((r) => r.status !== "pending");

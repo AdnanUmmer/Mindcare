@@ -1,28 +1,29 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { api } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
 import type { ClinicalNote } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
 import { Button, Card, Field, Notice } from "./ui";
 
 /** The doctor's private notes about this client. Only the writing doctor ever sees them. */
 export function NotesPanel({ bookingId }: { bookingId: string }) {
-  const [notes, setNotes] = useState<ClinicalNote[] | null>(null);
+  const fetcher = useCallback(
+    () => api<ClinicalNote[]>(`/doctor/bookings/${bookingId}/notes/`),
+    [bookingId],
+  );
+  const {
+    data: notes,
+    error: loadError,
+    reload: load,
+  } = useLoad(fetcher, "We couldn't load your notes.");
   const [draft, setDraft] = useState("");
   const [amending, setAmending] = useState<ClinicalNote | null>(null);
   const { busy, error, fields, run } = useSubmit();
-
-  const load = useCallback(async () => {
-    setNotes(await api<ClinicalNote[]>(`/doctor/bookings/${bookingId}/notes/`));
-  }, [bookingId]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -46,8 +47,11 @@ export function NotesPanel({ bookingId }: { bookingId: string }) {
           Notes can&apos;t be edited or deleted; add a correction instead.
         </p>
       </div>
+      {loadError && <Notice tone="error">{loadError}</Notice>}
       {notes === null ? (
-        <p className="text-sm text-navy-600">Loading…</p>
+        loadError ? null : (
+          <p className="text-sm text-navy-600">Loading…</p>
+        )
       ) : notes.length === 0 ? (
         <p className="text-sm text-navy-600">No notes about this client yet.</p>
       ) : (

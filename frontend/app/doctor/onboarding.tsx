@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { ChoiceList } from "@/components/choice-list";
 import { RequireRole } from "@/components/guard";
@@ -17,6 +17,7 @@ import {
   STATUS_LABELS,
 } from "@/lib/labels";
 import { useCatalog } from "@/lib/use-catalog";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 import type {
   DoctorDocument,
@@ -43,29 +44,25 @@ const STATUS_TONE: Record<VerificationStatus, "info" | "success" | "warn" | "err
 };
 
 function OnboardingInner() {
-  const [profile, setProfile] = useState<DoctorProfile | null>(null);
-  const [documents, setDocuments] = useState<DoctorDocument[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const [p, d] = await Promise.all([
+  const fetcher = useCallback(
+    () =>
+      Promise.all([
         api<DoctorProfile>("/doctor/profile/"),
         api<DoctorDocument[]>("/doctor/documents/"),
-      ]);
-      setProfile(p);
-      setDocuments(d);
-    } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : "We couldn't load your profile.");
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+      ]),
+    [],
+  );
+  const {
+    data,
+    error: loadError,
+    reload: load,
+    setData,
+  } = useLoad(fetcher, "We couldn't load your profile.");
 
   if (loadError) return <Notice tone="error">{loadError}</Notice>;
-  if (!profile) return <Loading />;
+  if (!data) return <Loading />;
+  const [profile, documents] = data;
+  const setProfile = (p: DoctorProfile) => setData([p, documents]);
 
   const status = profile.verification_status;
   const fullyEditable = status === "draft" || status === "reupload_requested";

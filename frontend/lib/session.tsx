@@ -50,8 +50,18 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refresh();
-  }, [refresh]);
+    let live = true;
+    fetchMe()
+      .catch(() => null)
+      .then((value) => {
+        if (!live) return;
+        setMe(value);
+        setLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const value = useMemo(() => ({ me, loading, refresh, logout }), [me, loading, refresh, logout]);
   return <SessionContext value={value}>{children}</SessionContext>;

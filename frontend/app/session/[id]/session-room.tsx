@@ -10,9 +10,10 @@ import { RequireRole } from "@/components/guard";
 import { NotesPanel } from "@/components/notes-panel";
 import { Button, Card, Loading, Notice, PageTitle } from "@/components/ui";
 import { VideoRoom } from "@/components/video-room";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { formatDateTime, formatTime } from "@/lib/format";
 import type { JoinResult, SessionSummary } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
 const CHECK_EVERY_MS = 30_000;
@@ -34,36 +35,28 @@ export function gentleNotice(endAt: string, now: number): string | null {
 
 function Inner() {
   const { id } = useParams<{ id: string }>();
-  const [summary, setSummary] = useState<SessionSummary | null>(null);
+  const fetcher = useCallback(() => api<SessionSummary>(`/sessions/${id}/`), [id]);
+  const { data: summary, error, reload } = useLoad(fetcher, "We couldn't load this session.");
   const [joined, setJoined] = useState<JoinResult | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const join = useSubmit();
 
-  const load = useCallback(async () => {
-    try {
-      setSummary(await api<SessionSummary>(`/sessions/${id}/`));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "We couldn't load this session.");
-    }
-  }, [id]);
-
   useEffect(() => {
-    void load();
     // Quietly re-check so the page opens on time and shows the end notice. No ticking.
     const timer = setInterval(() => {
       setNow(Date.now());
-      void load();
+      void reload();
     }, CHECK_EVERY_MS);
     return () => clearInterval(timer);
-  }, [load]);
+  }, [reload]);
 
   async function onJoin() {
     const res = await join.run(() => api<JoinResult>(`/sessions/${id}/join/`, { method: "POST" }));
     if (res) setJoined(res);
   }
 
-  if (error) return <Notice tone="error">{error}</Notice>;
+  // A failed background re-check keeps the room (and any call) on screen.
+  if (error && !summary) return <Notice tone="error">{error}</Notice>;
   if (!summary) return <Loading />;
 
   const isDoctor = summary.role === "doctor";

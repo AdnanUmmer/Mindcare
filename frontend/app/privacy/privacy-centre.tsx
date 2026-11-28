@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { RequireRole } from "@/components/guard";
 import { Button, Card, Field, Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
@@ -9,6 +9,7 @@ import { api } from "@/lib/api";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { useSession } from "@/lib/session";
 import type { Me } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
 interface DataRequest {
@@ -33,15 +34,14 @@ export function PrivacyCentre() {
 }
 
 function Inner({ me }: { me: Me }) {
-  const [requests, setRequests] = useState<DataRequest[] | null>(null);
-  const load = useCallback(async () => {
-    setRequests(await api<DataRequest[]>("/me/data-requests/"));
-  }, []);
+  const fetcher = useCallback(() => api<DataRequest[]>("/me/data-requests/"), []);
+  const {
+    data: requests,
+    error,
+    reload: load,
+  } = useLoad(fetcher, "We couldn't load your requests.");
 
-  useEffect(() => {
-    void load();
-  }, [load]);
-
+  if (error && !requests) return <Notice tone="error">{error}</Notice>;
   if (!requests) return <Loading />;
   return (
     <div className="space-y-8">

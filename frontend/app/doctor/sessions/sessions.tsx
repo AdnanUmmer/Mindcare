@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { RequireRole } from "@/components/guard";
 import { Button, Field, Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { formatDateTime, rupees } from "@/lib/format";
 import { BOOKING_STATUS_LABELS_DOCTOR, DOCTOR_CANCEL_REASONS } from "@/lib/labels";
 import type { DoctorBooking } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
 export function Sessions() {
@@ -16,20 +17,8 @@ export function Sessions() {
 }
 
 function SessionsInner() {
-  const [items, setItems] = useState<DoctorBooking[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setItems(await api<DoctorBooking[]>("/doctor/bookings/"));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't load sessions.");
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const fetcher = useCallback(() => api<DoctorBooking[]>("/doctor/bookings/"), []);
+  const { data: items, error, reload: load } = useLoad(fetcher, "Couldn't load sessions.");
 
   if (error) return <Notice tone="error">{error}</Notice>;
   if (!items) return <Loading />;

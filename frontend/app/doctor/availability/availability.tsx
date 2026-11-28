@@ -1,13 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { RequireRole } from "@/components/guard";
 import { Button, Card, Checkbox, Field, Loading, Notice, PageTitle } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { formatDate, shortTime } from "@/lib/format";
 import { WEEKDAYS } from "@/lib/labels";
 import type { AvailabilityException, AvailabilityRule } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
 export function Availability() {
@@ -19,29 +20,23 @@ function sessionTypes(v: { offers_video: boolean; offers_chat: boolean }) {
 }
 
 function AvailabilityInner() {
-  const [rules, setRules] = useState<AvailabilityRule[] | null>(null);
-  const [exceptions, setExceptions] = useState<AvailabilityException[]>([]);
-  const [loadError, setLoadError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      const [r, x] = await Promise.all([
+  const fetcher = useCallback(
+    () =>
+      Promise.all([
         api<AvailabilityRule[]>("/doctor/availability/rules/"),
         api<AvailabilityException[]>("/doctor/availability/exceptions/"),
-      ]);
-      setRules(r);
-      setExceptions(x);
-    } catch (err) {
-      setLoadError(err instanceof ApiError ? err.message : "We couldn't load your availability.");
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+      ]),
+    [],
+  );
+  const {
+    data,
+    error: loadError,
+    reload: load,
+  } = useLoad(fetcher, "We couldn't load your availability.");
 
   if (loadError) return <Notice tone="error">{loadError}</Notice>;
-  if (!rules) return <Loading />;
+  if (!data) return <Loading />;
+  const [rules, exceptions] = data;
 
   return (
     <div className="space-y-8">

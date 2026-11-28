@@ -88,7 +88,7 @@ export function VideoRoom({
       {!connected && <p className="text-navy-600">Connecting…</p>}
       <div className="grid gap-3 sm:grid-cols-2">
         {peers.map((p) => (
-          <Tile key={p.id} peer={p} attach={actions.current} />
+          <Tile key={p.id} peer={p} actions={actions} />
         ))}
       </div>
       {connected && peers.length < 2 && (
@@ -119,23 +119,26 @@ export function VideoRoom({
 
 function Tile({
   peer,
-  attach,
+  actions,
 }: {
   peer: Peer;
-  attach: {
+  // The ref itself, read only inside the effect (never during render). Peers only appear once
+  // the SDK has loaded, so it is set by the time a tile mounts.
+  actions: React.RefObject<{
     attachVideo: (t: string, el: HTMLVideoElement) => Promise<void>;
     detachVideo: (t: string, el: HTMLVideoElement) => Promise<void>;
-  } | null;
+  } | null>;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const el = ref.current;
+    const attach = actions.current;
     if (!el || !peer.videoTrack || !attach) return;
     void attach.attachVideo(peer.videoTrack, el);
     return () => {
       void attach.detachVideo(peer.videoTrack!, el);
     };
-  }, [peer.videoTrack, attach]);
+  }, [peer.videoTrack, actions]);
   return (
     <figure className="overflow-hidden rounded-2xl bg-navy-900">
       <video

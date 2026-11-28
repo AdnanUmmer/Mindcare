@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { RequireRole } from "@/components/guard";
 import { Stars } from "@/components/review-form";
 import { Button, Field, Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
 interface AdminReview {
@@ -25,12 +26,10 @@ export function AdminReviews() {
 }
 
 function Inner() {
-  const [items, setItems] = useState<AdminReview[] | null>(null);
-  const load = useCallback(async () => setItems(await api<AdminReview[]>("/admin/reviews/")), []);
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const fetcher = useCallback(() => api<AdminReview[]>("/admin/reviews/"), []);
+  const { data: items, error, reload: load } = useLoad(fetcher, "Couldn't load reviews.");
 
+  if (error && !items) return <Notice tone="error">{error}</Notice>;
   if (!items) return <Loading />;
   return (
     <div className="space-y-6">

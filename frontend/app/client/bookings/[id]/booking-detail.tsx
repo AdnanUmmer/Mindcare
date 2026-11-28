@@ -2,17 +2,18 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { CrisisBanner } from "@/components/crisis";
 import { RequireRole } from "@/components/guard";
 import { ReviewForm } from "@/components/review-form";
 import { Button, ButtonLink, Card, Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { formatDateTime, rupees } from "@/lib/format";
 import { BOOKING_STATUS_LABELS, PRACTITIONER_LABELS } from "@/lib/labels";
 import { payWithRazorpay } from "@/lib/razorpay";
 import type { ClientBooking } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
 export function BookingDetail() {
@@ -21,20 +22,13 @@ export function BookingDetail() {
 
 function BookingDetailInner() {
   const { id } = useParams<{ id: string }>();
-  const [booking, setBooking] = useState<ClientBooking | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setBooking(await api<ClientBooking>(`/client/bookings/${id}/`));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "We couldn't load this session.");
-    }
-  }, [id]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
+  const fetcher = useCallback(() => api<ClientBooking>(`/client/bookings/${id}/`), [id]);
+  const {
+    data: booking,
+    error,
+    reload: load,
+    setData: setBooking,
+  } = useLoad(fetcher, "We couldn't load this session.");
 
   if (error) return <Notice tone="error">{error}</Notice>;
   if (!booking) return <Loading />;

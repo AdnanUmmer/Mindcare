@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { BookPanel } from "@/components/book-panel";
 import { CrisisBanner } from "@/components/crisis";
@@ -15,9 +15,11 @@ import { formatDateTime, formatDayHeading, formatTime, istDateKey, rupees } from
 import { BODY_LABELS, PRACTITIONER_LABELS } from "@/lib/labels";
 import type { PublicDoctor, SessionType } from "@/lib/types";
 import { useCatalog } from "@/lib/use-catalog";
+import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
 const DAYS_SHOWN = 14;
+const NO_SLOTS: string[] = [];
 
 export function DoctorDetail() {
   return <RequireRole roles={["client"]}>{() => <DoctorDetailInner />}</RequireRole>;
@@ -42,10 +44,25 @@ function DoctorDetailInner() {
   const [sessionType, setSessionType] = useState<SessionType>(
     params.get("type") === "chat" ? "chat" : "video",
   );
-  const [slots, setSlots] = useState<string[] | null>(null);
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [reload, setReload] = useState(0);
   const myDoctor = useSubmit();
+
+  const slotFetcher = useCallback(() => {
+    const qs = new URLSearchParams({
+      session_type: sessionType,
+      from: istDateKey(new Date()),
+      days: String(DAYS_SHOWN),
+    });
+    return api<{ slots: string[] }>(`/doctors/${id}/slots/?${qs}`).then((r) => r.slots);
+  }, [id, sessionType]);
+  const slotLoad = useLoad(slotFetcher);
+  const reloadSlots = slotLoad.reload;
+  // If open times can't be read, show none rather than an error: the profile is still useful.
+  const slots = slotLoad.error ? NO_SLOTS : slotLoad.data;
+
+  // A picked time belongs to the list it was picked from, so changing session type clears it.
+  const [picked, setPicked] = useState<{ from: typeof slotFetcher; at: string } | null>(null);
+  const chosen = picked?.from === slotFetcher ? picked.at : null;
+  const setChosen = (at: string | null) => setPicked(at ? { from: slotFetcher, at } : null);
 
   useEffect(() => {
     api<PublicDoctor>(`/doctors/${id}/`)
@@ -59,20 +76,7 @@ function DoctorDetailInner() {
       );
   }, [id]);
 
-  useEffect(() => {
-    setSlots(null);
-    setChosen(null);
-    const qs = new URLSearchParams({
-      session_type: sessionType,
-      from: istDateKey(new Date()),
-      days: String(DAYS_SHOWN),
-    });
-    api<{ slots: string[] }>(`/doctors/${id}/slots/?${qs}`)
-      .then((r) => setSlots(r.slots))
-      .catch(() => setSlots([]));
-  }, [id, sessionType, reload]);
-
-  const days = useMemo(() => groupByDay(slots ?? []), [slots]);
+  const days = useMemo(() => groupByDay(slots ?? NO_SLOTS), [slots]);
 
   async function toggleMyDoctor() {
     if (!doctor) return;
@@ -177,7 +181,10 @@ function DoctorDetailInner() {
             sessionType={sessionType}
             startAt={chosen}
             onCancel={() => setChosen(null)}
-            onTaken={() => setReload((n) => n + 1)}
+            onTaken={() => {
+              setChosen(null);
+              void reloadSlots();
+            }}
           />
         )}
         {slots === null ? (

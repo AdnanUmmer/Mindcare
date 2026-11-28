@@ -1,14 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { RequireRole } from "@/components/guard";
 import { Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { formatDateTime, rupees } from "@/lib/format";
 import { BOOKING_STATUS_LABELS_NEUTRAL } from "@/lib/labels";
 import type { AdminBooking, BookingStatus } from "@/lib/types";
+import { useLoad } from "@/lib/use-load";
 
 const FILTERS: { status: BookingStatus | ""; label: string }[] = [
   { status: "", label: "All" },
@@ -26,15 +27,11 @@ export function AdminBookings() {
 
 function Inner() {
   const [status, setStatus] = useState<BookingStatus | "">("");
-  const [items, setItems] = useState<AdminBooking[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    setItems(null);
-    api<AdminBooking[]>(`/admin/bookings/${status ? `?status=${status}` : ""}`)
-      .then(setItems)
-      .catch((err) => setError(err instanceof ApiError ? err.message : "Couldn't load sessions."));
-  }, [status]);
+  const fetcher = useCallback(
+    () => api<AdminBooking[]>(`/admin/bookings/${status ? `?status=${status}` : ""}`),
+    [status],
+  );
+  const { data: items, error } = useLoad(fetcher, "Couldn't load sessions.");
 
   return (
     <div className="space-y-6">

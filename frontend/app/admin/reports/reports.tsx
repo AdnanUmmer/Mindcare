@@ -1,12 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 
 import { signedRupees, weekLabel } from "@/app/doctor/earnings/earnings";
 import { RequireRole } from "@/components/guard";
 import { Button, Card, Field, Loading, Notice, PageTitle } from "@/components/ui";
-import { api, ApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { istDateKey, rupees } from "@/lib/format";
+import { useLoad } from "@/lib/use-load";
 
 interface Summary {
   sessions: Record<
@@ -49,29 +50,21 @@ export function Reports() {
 function Inner() {
   const today = istDateKey(new Date());
   const [range, setRange] = useState({ from: `${today.slice(0, 7)}-01`, to: today });
-  const [summary, setSummary] = useState<Summary | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  // The range shown is the one last submitted, not the one being typed.
+  const [shown, setShown] = useState(range);
   const [week, setWeek] = useState(lastWeekStart(today));
-  const [payouts, setPayouts] = useState<PayoutRow[] | null>(null);
 
-  const loadSummary = useCallback(async (from: string, to: string) => {
-    setError(null);
-    try {
-      setSummary(await api<Summary>(`/admin/reports/summary/?from=${from}&to=${to}`));
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : "Couldn't load the report.");
-    }
-  }, []);
+  const summaryFetcher = useCallback(
+    () => api<Summary>(`/admin/reports/summary/?from=${shown.from}&to=${shown.to}`),
+    [shown],
+  );
+  const { data: summary, error } = useLoad(summaryFetcher, "Couldn't load the report.");
 
-  useEffect(() => {
-    void loadSummary(range.from, range.to);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    setPayouts(null);
-    void api<PayoutRow[]>(`/admin/payouts/?week=${week}`).then(setPayouts);
-  }, [week]);
+  const payoutFetcher = useCallback(() => api<PayoutRow[]>(`/admin/payouts/?week=${week}`), [week]);
+  const { data: payouts, error: payoutError } = useLoad(
+    payoutFetcher,
+    "Couldn't load the weekly statements.",
+  );
 
   const tiles = summary
     ? [
@@ -93,7 +86,7 @@ function Inner() {
           className="flex flex-wrap items-end gap-3"
           onSubmit={(e) => {
             e.preventDefault();
-            void loadSummary(range.from, range.to);
+            setShown({ ...range });
           }}
         >
           <Field label="From">
@@ -167,7 +160,9 @@ function Inner() {
             </a>
           </div>
         </div>
-        {!payouts ? (
+        {payoutError ? (
+          <Notice tone="error">{payoutError}</Notice>
+        ) : !payouts ? (
           <Loading />
         ) : payouts.length === 0 ? (
           <p className="text-navy-600">No statements for this week.</p>

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useParams, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 
+import { BookPanel } from "@/components/book-panel";
 import { CrisisBanner } from "@/components/crisis";
 import { DoctorPhoto } from "@/components/doctor-card";
 import { RequireRole } from "@/components/guard";
 import { Button, Card, Loading, Notice, StatusPill } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
-import { formatDayHeading, formatTime, istDateKey, rupees } from "@/lib/format";
+import { formatDateTime, formatDayHeading, formatTime, istDateKey, rupees } from "@/lib/format";
 import { BODY_LABELS, PRACTITIONER_LABELS } from "@/lib/labels";
 import type { PublicDoctor, SessionType } from "@/lib/types";
 import { useCatalog } from "@/lib/use-catalog";
@@ -41,6 +42,8 @@ function DoctorDetailInner() {
     params.get("type") === "chat" ? "chat" : "video",
   );
   const [slots, setSlots] = useState<string[] | null>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
   const myDoctor = useSubmit();
 
   useEffect(() => {
@@ -57,6 +60,7 @@ function DoctorDetailInner() {
 
   useEffect(() => {
     setSlots(null);
+    setChosen(null);
     const qs = new URLSearchParams({
       session_type: sessionType,
       from: istDateKey(new Date()),
@@ -65,7 +69,7 @@ function DoctorDetailInner() {
     api<{ slots: string[] }>(`/doctors/${id}/slots/?${qs}`)
       .then((r) => setSlots(r.slots))
       .catch(() => setSlots([]));
-  }, [id, sessionType]);
+  }, [id, sessionType, reload]);
 
   const days = useMemo(() => groupByDay(slots ?? []), [slots]);
 
@@ -161,7 +165,18 @@ function DoctorDetailInner() {
               ))}
           </div>
         </div>
-        <Notice>Booking opens soon. For now you can see when this doctor is free.</Notice>
+        {!doctor.accepts_bookings && (
+          <Notice>This doctor isn&apos;t taking bookings on MindCare yet.</Notice>
+        )}
+        {chosen && (
+          <BookPanel
+            doctor={doctor}
+            sessionType={sessionType}
+            startAt={chosen}
+            onCancel={() => setChosen(null)}
+            onTaken={() => setReload((n) => n + 1)}
+          />
+        )}
         {slots === null ? (
           <Loading label="Finding open times" />
         ) : days.length === 0 ? (
@@ -175,11 +190,26 @@ function DoctorDetailInner() {
                 </h3>
                 <ul className="mt-2 flex flex-wrap gap-2">
                   {times.map((t) => (
-                    <li
-                      key={t}
-                      className="rounded-lg border border-line bg-offwhite px-3 py-1.5 text-sm text-navy-800"
-                    >
-                      {formatTime(t)}
+                    <li key={t}>
+                      {doctor.accepts_bookings ? (
+                        <button
+                          type="button"
+                          aria-pressed={chosen === t}
+                          aria-label={formatDateTime(t)}
+                          onClick={() => setChosen(t)}
+                          className={`rounded-lg border px-3 py-1.5 text-sm ${
+                            chosen === t
+                              ? "border-teal-700 bg-teal-700 font-semibold text-white"
+                              : "border-line bg-white text-navy-800 hover:border-teal-700"
+                          }`}
+                        >
+                          {formatTime(t)}
+                        </button>
+                      ) : (
+                        <span className="inline-block rounded-lg border border-line bg-offwhite px-3 py-1.5 text-sm text-navy-800">
+                          {formatTime(t)}
+                        </span>
+                      )}
                     </li>
                   ))}
                 </ul>

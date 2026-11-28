@@ -90,6 +90,7 @@ export interface AdminDoctorListItem {
 export interface AdminDoctorDetail extends DoctorProfile {
   register_lookup_url: string | null;
   commission_bps_override: number | null;
+  razorpay_account_id: string;
   documents: DoctorDocument[];
 }
 
@@ -143,10 +144,98 @@ export interface PublicDoctor {
   photo_url: string | null;
   is_my_doctor: boolean;
   next_available_at: string | null;
+  accepts_bookings: boolean;
 }
 
 export interface SearchResponse {
   results: PublicDoctor[];
   message: string | null;
   can_notify_languages: string[];
+}
+
+export type BookingStatus =
+  | "pending_payment"
+  | "confirmed"
+  | "cancelled_client"
+  | "cancelled_doctor"
+  | "no_show_client"
+  | "completed"
+  | "expired";
+
+export interface ClientBooking {
+  id: string;
+  doctor: { id: string; full_name: string; practitioner_type: PractitionerType };
+  session_type: SessionType;
+  start_at: string;
+  end_at: string;
+  status: BookingStatus;
+  fee_paise: number;
+  cancellation_fee_paise: number | null;
+  refund_paise: number;
+  hold_expires_at: string | null;
+  checkout: Checkout | null;
+  created_at: string;
+}
+
+export interface Checkout {
+  key_id: string;
+  order_id: string;
+  amount: number;
+  currency: string;
+}
+
+export interface DoctorBooking {
+  id: string;
+  client_name: string;
+  session_type: SessionType;
+  start_at: string;
+  end_at: string;
+  status: BookingStatus;
+  fee_paise: number;
+  cancellation_fee_paise: number | null;
+}
+
+export interface AdminBooking {
+  id: string;
+  doctor_id: string;
+  doctor_name: string;
+  client_id: string;
+  session_type: SessionType;
+  start_at: string;
+  end_at: string;
+  status: BookingStatus;
+  fee_paise: number;
+  commission_bps: number;
+  cancellation_fee_paise: number | null;
+  refund_paise: number;
+  payment_status: string | null;
+  settled_at: string | null;
+  created_at: string;
+}
+
+export interface AdminBookingDetail extends AdminBooking {
+  cancel_reason_code: string;
+  fee_override_reason: string;
+  outcome_reason: string;
+  payments: {
+    razorpay_order_id: string;
+    razorpay_payment_id: string | null;
+    amount_paise: number;
+    status: string;
+    captured_at: string | null;
+    refunds: {
+      razorpay_refund_id: string;
+      amount_paise: number;
+      reason_code: string;
+      status: string;
+      created_at: string;
+    }[];
+    transfer: {
+      razorpay_transfer_id: string;
+      amount_paise: number;
+      reversed_paise: number;
+      on_hold: boolean;
+      released_at: string | null;
+    } | null;
+  }[];
 }

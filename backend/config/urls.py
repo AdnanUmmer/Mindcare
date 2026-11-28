@@ -2,6 +2,7 @@ from django.urls import include, path
 
 from apps.accounts import admin_views as account_admin
 from apps.audit.views import AuditLogView
+from apps.bookings import urls as booking_urls
 from apps.catalog import admin_views as catalog_admin
 from apps.clients.urls import client_urlpatterns, directory_urlpatterns
 from apps.doctors.urls import admin_urlpatterns as doctor_admin_urlpatterns
@@ -9,6 +10,7 @@ from apps.doctors.urls import doctor_urlpatterns
 
 admin_urlpatterns = [
     *doctor_admin_urlpatterns,
+    *booking_urls.admin_urlpatterns,
     path("settings/", catalog_admin.PlatformSettingsView.as_view()),
     path("cancellation-rules/", catalog_admin.CancellationRuleView.as_view()),
     path("languages/", catalog_admin.LanguageListView.as_view()),
@@ -26,8 +28,11 @@ urlpatterns = [
     path("api/v1/auth/", include("apps.accounts.urls")),
     path("api/v1/catalog/", include("apps.catalog.urls")),
     path("api/v1/doctor/", include(doctor_urlpatterns)),
+    path("api/v1/doctor/", include(booking_urls.doctor_urlpatterns)),
     path("api/v1/doctor/availability/", include("apps.scheduling.urls")),
     path("api/v1/client/", include(client_urlpatterns)),
+    path("api/v1/client/", include(booking_urls.client_urlpatterns)),
+    path("api/v1/payments/", include("apps.payments.urls")),
     path("api/v1/doctors/", include(directory_urlpatterns)),
     path("api/v1/admin/", include(admin_urlpatterns)),
 ]

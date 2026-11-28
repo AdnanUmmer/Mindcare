@@ -51,6 +51,11 @@ before launch** (PRD §8).
 
 ## Not built yet
 
-These wait on backend milestones: booking and payment, sessions (video and chat), reviews,
-the admin client-management and sessions screens. Terms and privacy pages also need their
+These wait on backend milestones: sessions (video and chat), reviews, payouts and
+reports, and the admin client-management screen. Terms and privacy pages also need their
 final text before consent links can point anywhere.
+
+Booking pays through Razorpay Checkout (`lib/razorpay.ts`), which gets the order only:
+no prefill, no notes. The e2e tests replace Checkout's script with a stub that signs the
+payment with the test secret, and the e2e API server uses a fake Razorpay, so the real
+verify, confirm and refund code runs without a Razorpay account.

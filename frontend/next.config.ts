@@ -9,7 +9,11 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   // Never leak a page URL (which can name a doctor or a screen) to other sites.
   { key: "Referrer-Policy", value: "no-referrer" },
-  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=()" },
+  // payment is allowed for Razorpay Checkout (UPI and card wallets use it).
+  {
+    key: "Permissions-Policy",
+    value: 'camera=(), microphone=(), geolocation=(), payment=(self "https://api.razorpay.com")',
+  },
 ];
 
 const nextConfig: NextConfig = {

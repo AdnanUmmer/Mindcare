@@ -65,6 +65,10 @@ class DoctorProfile(models.Model):
     fee_video_paise = models.PositiveIntegerField(null=True, blank=True)
     fee_chat_paise = models.PositiveIntegerField(null=True, blank=True)
     commission_bps_override = models.PositiveIntegerField(null=True, blank=True)
+    # Razorpay Route linked account ("acc_..."). The doctor does KYC with Razorpay
+    # directly; MindCare never sees bank details (decision 2026-11-28). Blank means
+    # the doctor can't take bookings yet.
+    razorpay_account_id = models.CharField(max_length=32, blank=True)
 
     verification_status = models.CharField(
         max_length=24,

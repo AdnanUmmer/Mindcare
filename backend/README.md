@@ -65,6 +65,10 @@ Lint and format: `ruff check .` and `black .`
 | `GET/POST doctor/availability/rules/`, `PATCH/DELETE doctor/availability/rules/<id>/`, `GET/POST doctor/availability/exceptions/`, `DELETE doctor/availability/exceptions/<id>/` | doctor |
 | `GET/PATCH client/profile/`, `GET/POST client/language-alerts/`, `DELETE client/language-alerts/<id>/` | client |
 | `POST doctors/search/` (filters in the body, never in the URL), `GET doctors/<id>/`, `GET doctors/<id>/slots/?session_type=&from=&days=`, `GET doctors/<id>/photo/` | client |
+| `GET/POST client/bookings/`, `GET client/bookings/<id>/`, `POST client/bookings/<id>/pay/`, `GET client/bookings/<id>/cancel-quote/`, `POST client/bookings/<id>/cancel/` | client |
+| `GET doctor/bookings/`, `POST doctor/bookings/<id>/{cancel,complete,no-show}/` | doctor |
+| `GET admin/bookings/?status=`, `GET admin/bookings/<id>/`, `POST admin/bookings/<id>/fee-override/`, `POST admin/bookings/<id>/outcome/` | admin |
+| `POST payments/razorpay/webhook/` | Razorpay (HMAC signature, no session) |
 | `GET/POST admin/settings/`, `GET/POST admin/cancellation-rules/` (POST creates a new version), `GET/POST admin/languages/`, `PATCH admin/languages/<code>/`, `GET/POST admin/specialties/`, `PATCH admin/specialties/<slug>/`, `PATCH admin/doctors/<id>/practice/`, `POST admin/clients/search/`, `GET admin/clients/<id>/`, `GET admin/audit-log/?action=&actor=&target_id=&before_seq=&limit=` | admin |
 
 ## Scheduling assumptions (Milestone 3) [CONFIRM]
@@ -73,3 +77,38 @@ Lint and format: `ruff check .` and `black .`
 - 50-minute sessions on a 60-minute grid (10-minute break). Clients see up to 28 days ahead.
 - Slots inside the lead time (60 min) are hidden. Booked slots will be subtracted once
   bookings exist (`scheduling.services.busy_ranges`).
+
+## Bookings and payments (Milestone 5)
+
+Decisions of 2026-11-28: commission applies to cancellation fees too; the doctor's share
+is moved by Razorpay Route **on hold** at payment and released when the session ends; the
+admin records each doctor's Razorpay linked account ID (the doctor does KYC with Razorpay,
+MindCare never sees bank details); the doctor marks completed or "client didn't join",
+otherwise it auto-completes 24 hours after the end.
+
+- **Holding a time:** booking creates a 10-minute hold and a Razorpay order. It locks the
+  doctor and client rows and checks for overlaps. A partial unique index on (doctor,
+  start) is the database backstop. Each client may hold at most 2 unpaid bookings.
+  Postgres exclusion constraints were not used because the embedded test Postgres has no
+  `btree_gist`.
+- **Paying:** the browser posts Razorpay's signed result to `pay/`. The API checks the
+  HMAC signature, fetches the payment from Razorpay, checks the order and amount,
+  captures it if it's only authorised, then confirms. The webhook does the same if the
+  browser never comes back. Both paths are idempotent. A payment that arrives after the
+  time was taken is refunded in full.
+- **Settlement:** every ending sets `charge_paise`, the amount the client finally pays.
+  `payments.services.settle()` then refunds the rest, cuts the held transfer to the
+  doctor's share of the charge, and releases it. Each step is recorded as Razorpay accepts
+  it, so a retry after an outage only does what's left.
+- **Privacy:** Razorpay `notes` carry the booking ID only. Checkout gets no prefill.
+  Webhook payloads (which include the payer's email and phone) are never stored or logged.
+  Doctor cancellations take a reason code, not free text. Admin override notes stay on
+  the booking and never go into the audit log.
+
+### Scheduled jobs (no scheduler is set up yet; run these from cron or Celery beat)
+
+| Command | How often |
+|---|---|
+| `python manage.py expire_booking_holds` | every 5 minutes |
+| `python manage.py retry_settlements` | every 15 minutes |
+| `python manage.py complete_past_bookings` | hourly |

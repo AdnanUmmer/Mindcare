@@ -32,8 +32,13 @@ def _now() -> datetime.datetime:
 def busy_ranges(
     doctor: DoctorProfile, start: datetime.datetime, end: datetime.datetime
 ) -> list[Range]:
-    """Times the doctor is already booked. Filled in by the booking milestone."""
-    return []
+    """Times the doctor is already booked, including live checkout holds."""
+    from apps.bookings.services import overlapping
+
+    return [
+        (b.start_at, b.end_at)
+        for b in overlapping(doctor.bookings.all(), start, end).only("start_at", "end_at")
+    ]
 
 
 def _at(day: datetime.date, t: datetime.time | None, default: datetime.time) -> datetime.datetime:
@@ -45,8 +50,15 @@ def _overlaps(start: datetime.datetime, end: datetime.datetime, ranges: list[Ran
 
 
 def slots(
-    doctor: DoctorProfile, session_type: str, start_date: datetime.date, days: int
+    doctor: DoctorProfile,
+    session_type: str,
+    start_date: datetime.date,
+    days: int,
+    *,
+    ignore_bookings: bool = False,
 ) -> list[datetime.datetime]:
+    """Open start times. ignore_bookings=True gives the doctor's grid only, so a booking
+    request can tell "not a real slot" (400) from "just taken" (409)."""
     if session_type not in SESSION_TYPES:
         raise ValueError("unknown session type")
     days = max(1, min(days, MAX_DAYS))
@@ -62,8 +74,14 @@ def slots(
     exceptions = [
         e for e in doctor.availability_exceptions.all() if start_date <= e.date < end_date
     ]
-    busy = busy_ranges(
-        doctor, _at(start_date, None, datetime.time.min), _at(end_date, None, datetime.time.min)
+    busy = (
+        []
+        if ignore_bookings
+        else busy_ranges(
+            doctor,
+            _at(start_date, None, datetime.time.min),
+            _at(end_date, None, datetime.time.min),
+        )
     )
     found: set[datetime.datetime] = set()
     for offset in range(days):

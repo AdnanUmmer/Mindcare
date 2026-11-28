@@ -93,7 +93,7 @@ export function RegisterForm({ kind }: { kind: Kind }) {
         {kind === "client" && (
           <Field
             label="What should your doctor call you? (optional)"
-            hint="A first name or nickname is fine."
+            hint="A first name or nickname is fine. If you leave this blank, your doctor sees your full name."
             errors={fields.display_name}
           >
             {(p) => (

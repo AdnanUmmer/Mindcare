@@ -85,6 +85,7 @@ class PublicDoctorSerializer(serializers.ModelSerializer):
     photo_url = serializers.SerializerMethodField()
     is_my_doctor = serializers.SerializerMethodField()
     next_available_at = serializers.SerializerMethodField()
+    accepts_bookings = serializers.SerializerMethodField()
 
     class Meta:
         model = DoctorProfile
@@ -104,8 +105,12 @@ class PublicDoctorSerializer(serializers.ModelSerializer):
             "photo_url",
             "is_my_doctor",
             "next_available_at",
+            "accepts_bookings",
         ]
         read_only_fields = fields
+
+    def get_accepts_bookings(self, p: DoctorProfile) -> bool:
+        return bool(p.razorpay_account_id)
 
     def get_languages(self, p: DoctorProfile) -> list[str]:
         return [lang.code for lang in p.languages.all() if lang.is_active]

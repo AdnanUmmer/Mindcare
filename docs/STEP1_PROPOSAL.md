@@ -211,7 +211,11 @@ Blocking Step 2:
 
 Not blocking Step 2, needed later:
 4. Cloud: AWS Mumbai OK? SMS gateway (start DLT registration) and email provider?
-5. Route on-hold timing, and does commission apply to cancellation fees?
+5. ~~Route on-hold timing, and does commission apply to cancellation fees?~~ **DECIDED
+   2026-11-28:** transfer on hold at payment, released when the session completes or the
+   fee is kept; 15% commission applies to cancellation fees; admin records the doctor's
+   Razorpay linked account ID (KYC done with Razorpay); doctor marks the outcome, otherwise
+   auto-complete after 24 hours.
 6. Clinical note visibility: can the client read their doctor's notes ("care record")? Can a new doctor see a previous doctor's notes? (My default: author-only, client via DPDP access request, no cross-doctor sharing.)
 7. Review moderation: can admin hide abusive reviews?
 8. PRD [CONFIRM] items: languages, cancellation numbers, minor consent flow.
@@ -249,5 +253,17 @@ Assumptions I made that need sign-off:
     preview, so the exact navy, teal and mint hex values need the source artwork.
 18. **Terms and privacy text.** Sign-up records consent to versioned policies
     ("2026-11-draft"), but there are no policy pages to link to yet.
-19. **Doctor profile screen shows open times read-only.** "Booking opens soon" until the
-    bookings and payments milestone.
+19. ~~Doctor profile screen shows open times read-only.~~ Booking is built (Milestone 5).
+
+Milestone 5, bookings and Razorpay (branch `m5-bookings-payments`). Questions:
+20. **What should doctors call a client who leaves "display name" blank?** Since Step 2 it
+    defaults to the full name. The sign-up form now says so. Recommend first name only.
+21. **"Priority rebooking" after a doctor cancels (PRD §5)** isn't defined. Today the client
+    gets a full refund and rebooks normally. What should priority mean?
+22. **Refund and booking notifications** are in-app only until email/SMS providers are
+    chosen.
+23. **Before going live with Razorpay:** test keys, Route enabled on the account, the
+    webhook URL and secret, and linked accounts for each doctor. Nothing here has been
+    run against Razorpay's real API yet; it's tested with a recorded fake.
+24. **Weekly payout statements and reports (PRD §5, §6)** aren't built. Razorpay settles
+    released transfers to linked accounts on its own schedule.

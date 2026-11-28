@@ -27,6 +27,9 @@ FRONTEND_ORIGINS = os.environ.get(
 ADMIN_EMAIL = "admin@e2e.test"
 ADMIN_PHONE = "9000000001"
 ADMIN_PASSWORD = "e2e admin password"  # noqa: S105 - test-only credential
+# Must match tests/e2e/helpers.ts. Razorpay itself is faked (tests/e2e_razorpay.py).
+RAZORPAY_KEY_ID = "rzp_test_E2E000000000000"
+RAZORPAY_KEY_SECRET = "e2e-razorpay-secret-not-real"  # noqa: S105 - test-only value
 
 STATE = Path.home() / ".mindcare"
 
@@ -83,6 +86,9 @@ def main() -> None:
             "PRIVATE_MEDIA_ROOT": str(media),
             "DJANGO_ALLOWED_HOSTS": "127.0.0.1,localhost",
             "CSRF_TRUSTED_ORIGINS": FRONTEND_ORIGINS,
+            "RAZORPAY_KEY_ID": RAZORPAY_KEY_ID,
+            "RAZORPAY_KEY_SECRET": RAZORPAY_KEY_SECRET,
+            "RAZORPAY_WEBHOOK_SECRET": "e2e-webhook-secret-not-real",
         }
     )
 
@@ -91,6 +97,13 @@ def main() -> None:
 
     django.setup()
     call_command("migrate", verbosity=0)
+
+    # Never talk to the real Razorpay from tests.
+    from apps.payments import gateway
+    from tests.e2e_razorpay import E2ERazorpay
+
+    fake = E2ERazorpay()
+    gateway.get_gateway = lambda: fake
 
     from apps.accounts.models import Role, User
     from apps.catalog.models import Specialty

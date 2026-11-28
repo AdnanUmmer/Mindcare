@@ -54,10 +54,23 @@ class AdminPracticeSerializer(serializers.ModelSerializer):
     commission_bps_override = serializers.IntegerField(
         required=False, allow_null=True, min_value=0, max_value=10000
     )
+    # Razorpay Route linked account, created by the doctor's own KYC with Razorpay.
+    razorpay_account_id = serializers.RegexField(
+        r"^acc_[A-Za-z0-9]{14}$",
+        required=False,
+        allow_blank=True,
+        error_messages={"invalid": "Enter a Razorpay linked account ID, like acc_XXXXXXXXXXXXXX."},
+    )
 
     class Meta:
         model = DoctorProfile
-        fields = ["fee_video_paise", "fee_chat_paise", "commission_bps_override", "languages"]
+        fields = [
+            "fee_video_paise",
+            "fee_chat_paise",
+            "commission_bps_override",
+            "languages",
+            "razorpay_account_id",
+        ]
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         errors = fee_errors(attrs)
@@ -197,6 +210,7 @@ class AdminDoctorDetailSerializer(serializers.ModelSerializer):
             "fee_video_paise",
             "fee_chat_paise",
             "commission_bps_override",
+            "razorpay_account_id",
             "verification_status",
             "submitted_at",
             "verified_at",

@@ -10,14 +10,17 @@ import type { Role } from "@/lib/types";
 const NAV: Record<Role, { href: string; label: string }[]> = {
   client: [
     { href: "/client/search", label: "Find a doctor" },
+    { href: "/client/bookings", label: "My sessions" },
     { href: "/client/profile", label: "Preferences" },
   ],
   doctor: [
+    { href: "/doctor/sessions", label: "Sessions" },
     { href: "/doctor", label: "Profile" },
     { href: "/doctor/availability", label: "Availability" },
   ],
   admin: [
     { href: "/admin/doctors", label: "Verification" },
+    { href: "/admin/bookings", label: "Sessions" },
     { href: "/admin/settings", label: "Settings" },
     { href: "/admin/audit-log", label: "Audit log" },
   ],

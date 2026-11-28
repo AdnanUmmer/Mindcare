@@ -261,6 +261,7 @@ function PracticeForm({
     commission:
       doctor.commission_bps_override === null ? "" : String(doctor.commission_bps_override / 100),
     languages: doctor.languages,
+    razorpay_account_id: doctor.razorpay_account_id,
   });
 
   async function onSubmit(e: React.FormEvent) {
@@ -288,6 +289,7 @@ function PracticeForm({
           fee_chat_paise: feeChat,
           commission_bps_override: commission,
           languages: form.languages,
+          razorpay_account_id: form.razorpay_account_id.trim(),
         },
       });
     });
@@ -301,7 +303,9 @@ function PracticeForm({
     <Card>
       <form onSubmit={onSubmit} className="space-y-5" noValidate>
         <div>
-          <h2 className="text-lg font-semibold text-navy-900">Fees, commission and languages</h2>
+          <h2 className="text-lg font-semibold text-navy-900">
+            Fees, commission, payouts and languages
+          </h2>
           <p className="text-sm text-navy-600">
             Current fees: video {rupees(doctor.fee_video_paise)}, chat{" "}
             {rupees(doctor.fee_chat_paise)}. Changes are recorded in the audit log.
@@ -345,6 +349,20 @@ function PracticeForm({
             )}
           </Field>
         </div>
+        <Field
+          label="Razorpay linked account ID"
+          hint="From the doctor's Razorpay Route onboarding (acc_…). Bookings open once this is set."
+          errors={fields.razorpay_account_id}
+        >
+          {(p) => (
+            <input
+              {...p}
+              className={`${p.className} font-mono`}
+              value={form.razorpay_account_id}
+              onChange={(e) => setForm({ ...form, razorpay_account_id: e.target.value })}
+            />
+          )}
+        </Field>
         <ChoiceList
           legend="Session languages"
           options={languages.map((l) => ({ value: l.code, label: l.name }))}

@@ -1,4 +1,5 @@
 import type {
+  BookingStatus,
   DocumentType,
   GenderPreference,
   PractitionerType,
@@ -76,3 +77,36 @@ export const WEEKDAYS = [
   "Saturday",
   "Sunday",
 ];
+
+export const BOOKING_STATUS_LABELS: Record<BookingStatus, string> = {
+  pending_payment: "Waiting for payment",
+  confirmed: "Confirmed",
+  cancelled_client: "Cancelled by you",
+  cancelled_doctor: "Cancelled by the doctor",
+  no_show_client: "Missed",
+  completed: "Completed",
+  expired: "Not completed",
+};
+
+/** For doctors and admins, who aren't the client. */
+export const BOOKING_STATUS_LABELS_NEUTRAL: Record<BookingStatus, string> = {
+  ...BOOKING_STATUS_LABELS,
+  cancelled_client: "Cancelled by client",
+  cancelled_doctor: "Cancelled by doctor",
+  no_show_client: "Client didn't join",
+  expired: "Expired (unpaid)",
+};
+
+/** On the doctor's own screen. */
+export const BOOKING_STATUS_LABELS_DOCTOR: Record<BookingStatus, string> = {
+  ...BOOKING_STATUS_LABELS_NEUTRAL,
+  cancelled_doctor: "Cancelled by you",
+};
+
+/** Mirrors DoctorCancelReason in backend/apps/bookings/models.py. */
+export const DOCTOR_CANCEL_REASONS: Record<string, string> = {
+  unwell: "I'm unwell",
+  emergency: "Personal emergency",
+  scheduling_conflict: "Scheduling conflict",
+  other: "Other",
+};

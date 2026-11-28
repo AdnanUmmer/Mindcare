@@ -23,6 +23,10 @@ ALLOWED_METADATA_KEYS = frozenset(
         "setting",
         "version",
         "count",
+        "amount_paise",
+        "reason_code",
+        "outcome",
+        "result",
     }
 )
 _SCALARS = (str, int, bool, type(None))

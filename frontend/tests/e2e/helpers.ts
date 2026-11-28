@@ -62,3 +62,34 @@ export const PNG = Buffer.from(
     "1f15c4890000000d49444154789c6360000000000200015e2c2e6b0000000049454e44ae426082",
   "hex",
 );
+
+// Must match backend/tests/e2e_server.py. The API server uses a fake Razorpay.
+const E2E_RAZORPAY_SECRET = "e2e-razorpay-secret-not-real";
+
+/**
+ * Replace Razorpay's Checkout script with a stub that "pays" immediately, signing the
+ * result like Razorpay does. The real API still verifies the signature and the payment.
+ */
+export async function stubRazorpayCheckout(page: Page) {
+  await page.exposeFunction("__e2ePay", (orderId: string) => {
+    const paymentId = orderId.replace(/^order_/, "pay_");
+    return {
+      razorpay_order_id: orderId,
+      razorpay_payment_id: paymentId,
+      razorpay_signature: createHmac("sha256", E2E_RAZORPAY_SECRET)
+        .update(`${orderId}|${paymentId}`)
+        .digest("hex"),
+    };
+  });
+  await page.route("https://checkout.razorpay.com/v1/checkout.js", (route) =>
+    route.fulfill({
+      contentType: "application/javascript",
+      body: `window.Razorpay = function (options) {
+        this.on = function () {};
+        this.open = function () {
+          window.__e2ePay(options.order_id).then(function (r) { options.handler(r); });
+        };
+      };`,
+    }),
+  );
+}

@@ -37,6 +37,8 @@ INSTALLED_APPS = [
     "apps.doctors",
     "apps.scheduling",
     "apps.clients",
+    "apps.bookings",
+    "apps.payments",
 ]
 
 MIDDLEWARE = [
@@ -181,3 +183,13 @@ LOGGING = {
         "axes": {"handlers": ["console"], "level": "WARNING", "propagate": False},
     },
 }
+
+# --- Bookings and payments -------------------------------------------------
+# Razorpay keys come from the environment only. Use rzp_test_ keys outside production.
+RAZORPAY_KEY_ID = env("RAZORPAY_KEY_ID", default="")
+RAZORPAY_KEY_SECRET = env("RAZORPAY_KEY_SECRET", default="")
+RAZORPAY_WEBHOOK_SECRET = env("RAZORPAY_WEBHOOK_SECRET", default="")
+RAZORPAY_API_BASE = "https://api.razorpay.com/v1"
+BOOKING_HOLD_MINUTES = 10  # how long a slot is held while the client pays
+MAX_UNPAID_HOLDS = 2  # per client, so nobody can sit on many slots at once
+AUTO_COMPLETE_AFTER_HOURS = 24  # decision 2026-11-28

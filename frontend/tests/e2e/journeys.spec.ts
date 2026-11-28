@@ -5,7 +5,7 @@
  */
 import { expect, test } from "@playwright/test";
 
-import { enrolMfa, freshTotp, logIn, logOut, PDF, PNG } from "./helpers";
+import { enrolMfa, freshTotp, logIn, logOut, PDF, PNG, stubRazorpayCheckout } from "./helpers";
 
 const DOCTOR = {
   name: "Dr Meera Nair",
@@ -134,6 +134,15 @@ test("an admin enrols MFA, reviews documents and approves the doctor", async ({ 
   await expect(page.getByText("Approved").first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Suspend" })).toBeVisible();
 
+  // Bookings open once the doctor's Razorpay linked account is recorded.
+  const account = page.getByLabel("Razorpay linked account ID");
+  await account.fill("bank details");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText(/Enter a Razorpay linked account ID/)).toBeVisible();
+  await account.fill("acc_E2ELINKED00001");
+  await page.getByRole("button", { name: "Save changes" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+
   // The approval is in the audit log, without personal details.
   await page.getByRole("link", { name: "Audit log" }).click();
   await expect(page.getByRole("cell", { name: "doctor.approve" })).toBeVisible();
@@ -150,16 +159,17 @@ test("the approved doctor sets weekly hours and can't open client pages", async 
   await expect(page.getByText("You're verified.")).toBeVisible();
 
   await page.getByRole("link", { name: "Availability" }).click();
-  const tomorrow = new Intl.DateTimeFormat("en-US", {
+  // Two days ahead, so a 10:00 session is always more than 24 hours away (free to cancel).
+  const sessionDay = new Intl.DateTimeFormat("en-US", {
     weekday: "long",
     timeZone: "Asia/Kolkata",
-  }).format(new Date(Date.now() + 24 * 3600 * 1000));
-  await page.getByLabel("Day", { exact: true }).selectOption({ label: tomorrow });
+  }).format(new Date(Date.now() + 2 * 24 * 3600 * 1000));
+  await page.getByLabel("Day", { exact: true }).selectOption({ label: sessionDay });
   await page.getByLabel("From").first().fill("10:00");
   await page.getByLabel("Until").first().fill("13:00");
   await page.getByRole("button", { name: "Add window" }).click();
   await expect(
-    page.getByRole("button", { name: `Remove ${tomorrow}, 10:00 to 13:00` }),
+    page.getByRole("button", { name: `Remove ${sessionDay}, 10:00 to 13:00` }),
   ).toBeVisible();
 
   await page.goto("/client/search");
@@ -228,4 +238,84 @@ test("a client finds the doctor by language and sees open times", async ({ page 
   await expect(page).toHaveURL(/\/client\/search/);
   expect((await page.request.get("/api/v1/admin/doctors/")).status()).toBe(403);
   expect((await page.request.get("/api/v1/doctor/profile/")).status()).toBe(403);
+});
+
+async function openDoctorProfile(page: import("@playwright/test").Page) {
+  await page.goto("/client/search");
+  await page
+    .getByRole("group", { name: "Session language" })
+    .getByText("Hindi", { exact: true })
+    .click();
+  await page.getByRole("button", { name: "Search" }).click();
+  await page.getByRole("link", { name: `View profile of ${DOCTOR.name}` }).click();
+  await expect(page.getByRole("heading", { name: DOCTOR.name })).toBeVisible();
+}
+
+test("a client books and pays, then cancels free of charge", async ({ page }) => {
+  await stubRazorpayCheckout(page);
+  await logIn(page, CLIENT.email, CLIENT.password);
+  await expect(page).toHaveURL(/\/client\/search/);
+
+  await openDoctorProfile(page);
+  await page
+    .getByRole("button", { name: /10:00\s*am/i })
+    .first()
+    .click();
+  await expect(page.getByRole("heading", { name: "Book this session" })).toBeVisible();
+  await expect(page.getByText(/Free to cancel more than 24 hours before/)).toBeVisible();
+  await page.getByRole("button", { name: "Pay ₹699" }).click();
+
+  // Paid through (stubbed) Razorpay Checkout, verified by the real API.
+  await expect(page).toHaveURL(/\/client\/bookings\/[0-9a-f-]{36}$/);
+  await expect(page.getByText(/You're booked/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Need help right now?" })).toBeVisible();
+
+  // The slot is gone for everyone else.
+  await openDoctorProfile(page);
+  await expect(page.getByRole("button", { name: /10:00\s*am/i })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "My sessions" }).click();
+  await page.getByRole("link", { name: /10:00\s*am/i }).click();
+  await page.getByRole("button", { name: "Cancel this session" }).click();
+  await expect(page.getByText("It's free to cancel now. You'll get ₹699 back.")).toBeVisible();
+  await page.getByRole("button", { name: "Yes, cancel" }).click();
+  await expect(page.getByText(/A refund of ₹699 is on its way/)).toBeVisible();
+  await expect(page.getByText("Cancelled by you")).toBeVisible();
+
+  // Book 11:00 for the doctor's journey below.
+  await openDoctorProfile(page);
+  await page
+    .getByRole("button", { name: /11:00\s*am/i })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Pay ₹699" }).click();
+  await expect(page.getByText(/You're booked/)).toBeVisible();
+});
+
+test("the doctor sees the session without client contact details and cancels it", async ({
+  page,
+}) => {
+  await logIn(page, DOCTOR.email, DOCTOR.password);
+  await page.getByLabel("6-digit code").fill(await freshTotp(doctorSecret, used));
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page).toHaveURL(/\/doctor$/);
+
+  await page.getByRole("link", { name: "Sessions" }).click();
+  const upcoming = page.locator("section", {
+    has: page.getByRole("heading", { name: "Upcoming" }),
+  });
+  // The client left "what should your doctor call you" blank, so their name shows.
+  await expect(upcoming.getByText(`Video with ${CLIENT.name}`)).toBeVisible();
+  const html = await page.content();
+  for (const detail of [CLIENT.email, CLIENT.phone]) {
+    expect(html).not.toContain(detail);
+  }
+
+  await upcoming.getByRole("button", { name: /I need to cancel/ }).click();
+  await page.getByLabel("Reason").selectOption("unwell");
+  await page.getByRole("button", { name: "Cancel session" }).click();
+  const past = page.locator("section", { has: page.getByRole("heading", { name: "Past" }) });
+  await expect(past.getByText("Cancelled by you", { exact: true })).toBeVisible();
+  await expect(past.getByText("Cancelled by client", { exact: true })).toBeVisible();
+  await logOut(page);
 });

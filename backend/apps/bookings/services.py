@@ -20,6 +20,8 @@ from apps.accounts.models import User
 from apps.audit.services import audit
 from apps.catalog.models import CancellationRule, PlatformSettings
 from apps.doctors.models import DoctorProfile, VerificationStatus
+from apps.notifications import services as notifications
+from apps.notifications.models import Kind
 from apps.payments import gateway as gw
 from apps.payments import services as payments
 from apps.scheduling import services as scheduling
@@ -185,6 +187,7 @@ def activate_after_payment(booking: Booking) -> bool:
             booking.hold_expires_at = None
             booking.save(update_fields=["status", "hold_expires_at", "updated_at"])
             audit("booking.confirm", target=booking, metadata={"to_status": booking.status})
+            notifications.notify_booking(booking, Kind.BOOKING_CONFIRMED)
             return True
         booking.status = BookingStatus.EXPIRED
     # Paid for a booking that can no longer happen: refund everything.
@@ -272,9 +275,10 @@ def cancel_by_client(booking: Booking, *, request: HttpRequest | None = None) ->
     with transaction.atomic():
         booking = _locked(booking)
         fee = cancellation_fee(booking)
+        was_confirmed = booking.status == BookingStatus.CONFIRMED
         booking.cancelled_at = now()
         booking.cancelled_by = booking.client
-        return _end(
+        booking = _end(
             booking,
             status=BookingStatus.CANCELLED_CLIENT,
             charge=fee,
@@ -282,6 +286,9 @@ def cancel_by_client(booking: Booking, *, request: HttpRequest | None = None) ->
             actor=booking.client,
             request=request,
         )
+        if was_confirmed:  # an unpaid hold was never on the doctor's list
+            notifications.notify_booking(booking, Kind.CANCELLED_BY_CLIENT)
+        return booking
 
 
 def cancel_by_doctor(
@@ -296,7 +303,7 @@ def cancel_by_doctor(
         booking.cancelled_at = now()
         booking.cancelled_by = booking.doctor.user
         booking.cancel_reason_code = reason_code
-        return _end(
+        booking = _end(
             booking,
             status=BookingStatus.CANCELLED_DOCTOR,
             charge=charge,
@@ -305,6 +312,8 @@ def cancel_by_doctor(
             request=request,
             metadata={"reason_code": reason_code},
         )
+        notifications.notify_booking(booking, Kind.CANCELLED_BY_DOCTOR)
+        return booking
 
 
 # --- After the session -----------------------------------------------------------------

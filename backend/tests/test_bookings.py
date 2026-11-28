@@ -626,6 +626,36 @@ def test_client_view_never_shows_doctor_contact(
 # --- Admin ----------------------------------------------------------------------------
 
 
+def test_admin_client_view_lists_their_sessions_without_session_content(
+    as_role: Any, paid: dict[str, Any], make_user: Any, bookable_doctor: Any
+) -> None:
+    client = Booking.objects.get(pk=paid["id"]).client
+    admin, _ = as_role(Role.ADMIN)
+    res = admin.get(f"/api/v1/admin/clients/{client.id}/")
+    assert res.status_code == 200
+    sessions = res.json()["bookings"]
+    assert [s["id"] for s in sessions] == [paid["id"]]
+    assert set(sessions[0]) == {
+        "id",
+        "doctor_id",
+        "doctor_name",
+        "client_id",
+        "session_type",
+        "start_at",
+        "end_at",
+        "status",
+        "fee_paise",
+        "commission_bps",
+        "cancellation_fee_paise",
+        "refund_paise",
+        "payment_status",
+        "settled_at",
+        "created_at",
+    }
+    other = make_user(Role.CLIENT)  # another client's history stays separate
+    assert admin.get(f"/api/v1/admin/clients/{other.id}/").json()["bookings"] == []
+
+
 def test_admin_fee_override_refunds_the_difference(
     as_role: Any, client_api: Any, paid: dict[str, Any], gateway: Any, clock: Any
 ) -> None:

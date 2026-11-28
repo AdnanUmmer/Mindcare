@@ -51,12 +51,21 @@ class ClientDetailView(APIView):
         user = User.objects.filter(pk=user_id, role=Role.CLIENT).first()
         if user is None:
             raise Http404
+        # Imported here: bookings depends on accounts, not the other way round.
+        from apps.bookings.serializers import AdminBookingSerializer
+
+        bookings = (
+            user.bookings.select_related("doctor__user", "client")
+            .prefetch_related("payments__refunds", "payments__transfer")
+            .order_by("-start_at")[:200]
+        )
         audit("client_account.view", request=request, target=user)
         return Response(
             {
                 **AdminClientSerializer(user).data,
                 "consents": ConsentSerializer(user.consents.order_by("granted_at"), many=True).data,
-                # Filled in by the booking milestone (dates, doctor, status, amounts only).
-                "bookings": [],
+                # Dates, doctor, status and amounts only: the same fields as the admin
+                # sessions list. Never notes, chat or anything said in a session.
+                "bookings": AdminBookingSerializer(bookings, many=True).data,
             }
         )

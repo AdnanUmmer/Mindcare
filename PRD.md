@@ -22,6 +22,9 @@ In:
 - Cancellation policy with fees (see section 5).
 - Repeat-doctor preference: client can mark a doctor as "my doctor" and book them first.
 - Session reminders: in-app, email, and SMS. Google Calendar event for the doctor with no patient details.
+  - Email: sent over plain SMTP so the provider is a setting, not code. Gmail or Google Workspace first; Zoho ZeptoMail or Amazon SES later by changing settings only. (Decided by Adnan, 2026-11-28.)
+  - SMS: MSG91. Off until the sender ID and templates are approved on TRAI DLT. (Decided by Adnan, 2026-11-28.)
+  - Messages never contain the client's name, the doctor's notes, or anything about the client's condition. They say a session is booked, coming up or cancelled, with the time and a link into the app.
 - In-session video with managed SDK. Chat stored encrypted.
 - Doctor clinical notes: private to the doctor and the client's care record. Encrypted at field level.
 - Reviews and ratings visible to all clients.
@@ -45,7 +48,7 @@ Matching rule: client-selected language must be in doctor's language list. If ze
   - More than 24 hours before: free.
   - 1 to 24 hours before: 50% fee.
   - Less than 1 hour before or no-show: 100% fee.
-  - Doctor cancellation: full refund plus priority rebooking.
+  - Doctor cancellation: full refund plus priority rebooking. Priority rebooking means the client can book the same doctor again without paying: the cancelled booking's fee is applied to the new one instead of being refunded, if the client chooses that. (Decided by Adnan, 2026-11-28.)
 - Payouts: weekly to doctor bank accounts after KYC. Refunds through Razorpay.
 - Razorpay Route splits the payment at capture time.
 
@@ -65,7 +68,7 @@ Manual in v1. Admin checks the registration number against the RCI register (psy
 - Crisis banner with helplines (Tele-MANAS 14416, iCall 9152987821, Vandrevala 1860-2662-345, AASRA 16000, emergency 112). Verify numbers before launch.
 - Platform disclaimer: not for emergencies.
 - Session timer with a 5-minute warning before end (requested by Mannasukh user feedback).
-- Minors: allowed only with guardian consent. [CONFIRM the consent flow and age cut-off, default under 18.]
+- Minors: v1 is for clients aged 18 and over only; sign-up refuses under-18s. A guardian-consent flow is a later version, after legal review. (Decided by Adnan, 2026-11-28.)
 
 ## 9. Privacy and security
 - Field-level encryption for notes and chat, keys not accessible to the admin role.
@@ -77,6 +80,6 @@ Manual in v1. Admin checks the registration number against the RCI register (psy
 ## 10. Open questions
 - Cancellation numbers in section 5 [CONFIRM].
 - Languages list in section 4 [CONFIRM].
-- Minor consent flow [CONFIRM].
-- Video SDK choice: Daily.co or 100ms, after pricing check.
+- Minor consent flow: DECIDED, 18+ only in v1 (section 8).
+- Video SDK choice: DECIDED, 100ms.
 - Partnership firm's suitability for telemedicine fees: CLEARED by a CA (Adnan's confirmation, 2026-11-27). Keep the CA's written opinion on file.

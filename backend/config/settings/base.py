@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     "apps.reviews",
     "apps.privacy",
     "apps.payouts",
+    "apps.notifications",
 ]
 
 MIDDLEWARE = [
@@ -253,6 +254,41 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.payouts.tasks.build_weekly_statements",
         "schedule": crontab(minute=30, hour=21, day_of_week=0),
     },
+    "queue-reminders": {"task": "apps.notifications.tasks.queue_reminders", "schedule": 5 * 60},
+    "retry-notifications": {
+        "task": "apps.notifications.tasks.retry_notifications",
+        "schedule": 10 * 60,
+    },
+}
+
+# --- Email and SMS (decisions of 2026-11-28) --------------------------------------------
+# Links in messages point here, e.g. https://app.example.in
+SITE_URL = env("SITE_URL", default="http://127.0.0.1:3000")
+# Email: plain SMTP, so the provider is a setting. Gmail/Workspace: smtp.gmail.com, 587,
+# TLS, with an app password. ZeptoMail or Amazon SES (Mumbai) work the same way.
+NOTIFY_EMAIL_ENABLED = env.bool("NOTIFY_EMAIL_ENABLED", default=False)
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = env("EMAIL_HOST", default="")
+EMAIL_PORT = env.int("EMAIL_PORT", default=587)
+EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
+EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
+EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+EMAIL_TIMEOUT = 15
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="MindCare <no-reply@localhost>")
+# SMS: MSG91, off until the sender ID and templates are approved on TRAI DLT. Each kind
+# needs its own approved template; a kind without one is not sent by SMS.
+NOTIFY_SMS_ENABLED = env.bool("NOTIFY_SMS_ENABLED", default=False)
+MSG91_AUTH_KEY = env("MSG91_AUTH_KEY", default="")
+MSG91_TEMPLATES = {
+    kind: env(f"MSG91_TEMPLATE_{kind.upper()}", default="")
+    for kind in (
+        "booking_confirmed",
+        "reminder_24h",
+        "reminder_1h",
+        "cancelled_by_client",
+        "cancelled_by_doctor",
+        "language_match",
+    )
 }
 
 # --- Google Calendar (doctor's own calendar only) ------------------------------------

@@ -135,6 +135,8 @@ def test_beat_schedule_runs_every_job() -> None:
         "apps.bookings.tasks.complete_sessions": 10 * 60,
         "apps.bookings.tasks.retry_settlements": 15 * 60,
         "apps.calendar_sync.tasks.retry_unsynced": 15 * 60,
+        "apps.notifications.tasks.queue_reminders": 5 * 60,
+        "apps.notifications.tasks.retry_notifications": 10 * 60,
         "apps.privacy.tasks.purge_expired_clinical_records": 24 * 60 * 60,
         "apps.privacy.tasks.purge_expired_exports": 60 * 60,
     }

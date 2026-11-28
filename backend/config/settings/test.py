@@ -43,6 +43,10 @@ else:
 
 from .base import *  # noqa: E402, F403
 
+EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
+NOTIFY_EMAIL_ENABLED = True
+SITE_URL = "https://mindcare.test"
+
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_STORE_EAGER_RESULT = True
 

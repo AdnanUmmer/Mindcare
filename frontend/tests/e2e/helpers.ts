@@ -52,7 +52,9 @@ export async function logIn(page: Page, identifier: string, password: string) {
 
 export async function logOut(page: Page) {
   await page.getByRole("button", { name: "Log out" }).click();
-  await expect(page).toHaveURL(/\/login/);
+  // Logging out lands on the public home page, signed out.
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole("link", { name: "Log in" })).toBeVisible();
 }
 
 // Tiny but valid file headers: the backend checks magic bytes, not extensions.

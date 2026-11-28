@@ -52,7 +52,7 @@ function BookingDetailInner() {
         <p className="text-navy-800">
           With {booking.doctor.full_name}, {PRACTITIONER_LABELS[booking.doctor.practitioner_type]}.{" "}
           <Link
-            href={`/client/doctors/${booking.doctor.id}`}
+            href={`/doctors/${booking.doctor.id}`}
             className="font-semibold text-teal-800 underline"
           >
             View profile

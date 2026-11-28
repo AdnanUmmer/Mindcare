@@ -45,8 +45,8 @@ describe("gateFor (permission routing, mirrors backend IsVerified + role checks)
   });
 
   it.each<[Role, Role, string]>([
-    ["client", "admin", "/client/search"],
-    ["client", "doctor", "/client/search"],
+    ["client", "admin", "/doctors"],
+    ["client", "doctor", "/doctors"],
     ["doctor", "admin", "/doctor"],
     ["doctor", "client", "/doctor"],
     ["admin", "client", "/admin/doctors"],
@@ -74,7 +74,7 @@ describe("afterLogin", () => {
       "/mfa/verify",
     );
     expect(afterLogin({ role: "client", mfa_required: false, mfa_enrolled: false })).toBe(
-      "/client/search",
+      "/doctors",
     );
   });
 });

@@ -1,7 +1,7 @@
 import type { Me, Role } from "./types";
 
 export const HOME_FOR_ROLE: Record<Role, string> = {
-  client: "/client/search",
+  client: "/doctors",
   doctor: "/doctor",
   admin: "/admin/doctors",
 };

@@ -28,10 +28,8 @@ ENDPOINTS: list[tuple[str, str, set[str]]] = [
     ("get", "/api/v1/client/language-alerts/", {CLIENT}),
     ("post", "/api/v1/client/language-alerts/", {CLIENT}),
     ("delete", f"/api/v1/client/language-alerts/{R}/", {CLIENT}),
-    ("post", "/api/v1/doctors/search/", {CLIENT}),
-    ("get", f"/api/v1/doctors/{R}/", {CLIENT}),
-    ("get", f"/api/v1/doctors/{R}/slots/", {CLIENT}),
-    ("get", f"/api/v1/doctors/{R}/photo/", {CLIENT}),
+    # The doctor directory (/api/v1/doctors/...) is public since 2026-11-28:
+    # see test_public_directory.py.
 ]
 
 

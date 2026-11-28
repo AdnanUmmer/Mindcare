@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
 import { Button, Card, Checkbox, Field, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { PRACTITIONER_LABELS } from "@/lib/labels";
-import { afterLogin } from "@/lib/routing";
+import { afterLogin, safeNext } from "@/lib/routing";
 import { useSession } from "@/lib/session";
 import type { Me, PractitionerType } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
@@ -16,6 +16,8 @@ type Kind = "client" | "doctor";
 
 export function RegisterForm({ kind }: { kind: Kind }) {
   const router = useRouter();
+  // Where to go afterwards, e.g. back to the time picked on a doctor's profile.
+  const wanted = safeNext(useSearchParams().get("next"));
   const { refresh } = useSession();
   const { busy, error, fields, run } = useSubmit();
   const [form, setForm] = useState({
@@ -49,7 +51,12 @@ export function RegisterForm({ kind }: { kind: Kind }) {
     const me = await run(() => api<Me>(`/auth/register/${kind}/`, { method: "POST", body }));
     if (!me) return;
     await refresh();
-    router.replace(afterLogin(me));
+    const home = afterLogin(me);
+    if (home.startsWith("/mfa/")) {
+      router.replace(wanted ? `${home}?next=${encodeURIComponent(wanted)}` : home);
+    } else {
+      router.replace(wanted ?? home);
+    }
   }
 
   return (
@@ -194,7 +201,10 @@ export function RegisterForm({ kind }: { kind: Kind }) {
         </Button>
         <p className="text-center text-sm text-navy-600">
           Already have an account?{" "}
-          <Link href="/login" className="font-semibold text-teal-800 underline">
+          <Link
+            href={wanted ? `/login?next=${encodeURIComponent(wanted)}` : "/login"}
+            className="font-semibold text-teal-800 underline"
+          >
             Log in
           </Link>
         </p>

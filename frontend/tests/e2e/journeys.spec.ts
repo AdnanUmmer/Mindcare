@@ -38,7 +38,7 @@ let doctorSecret = "";
 let adminSecret = "";
 
 test("signed-out visitors are sent to login from private pages", async ({ page }) => {
-  for (const path of ["/doctor", "/admin/doctors", "/client/search"]) {
+  for (const path of ["/doctor", "/admin/doctors", "/client/bookings"]) {
     await page.goto(path);
     await expect(page).toHaveURL(new RegExp(`/login\\?next=${encodeURIComponent(path)}`));
   }
@@ -183,10 +183,11 @@ test("the approved doctor sets weekly hours and can't open client pages", async 
     page.getByRole("button", { name: `Remove ${sessionDay}, 10:00 to 13:00` }),
   ).toBeVisible();
 
+  // The doctor directory is public, but only clients can book.
   await page.goto("/client/search");
-  await expect(page).toHaveURL(/\/doctor$/);
-  const api = await page.request.post("/api/v1/doctors/search/", {
-    data: { languages: ["hi"] },
+  await expect(page).toHaveURL(/\/doctors$/);
+  const api = await page.request.post("/api/v1/client/bookings/", {
+    data: {},
     headers: {
       "X-CSRFToken": (await page.context().cookies()).find((c) => c.name === "csrftoken")!.value,
     },
@@ -206,34 +207,33 @@ test("a client finds the doctor by language and sees open times", async ({ page 
   await page.getByLabel(/privacy policy/).check();
   await page.getByRole("button", { name: "Create account" }).click();
 
-  // MFA is optional for clients: straight to search.
-  await expect(page).toHaveURL(/\/client\/search/);
+  // MFA is optional for clients: straight to the doctor list.
+  await expect(page).toHaveURL(/\/doctors$/);
   await expect(page.getByRole("heading", { name: "Need help right now?" })).toBeVisible();
 
-  // Nobody speaks Tamil yet: clear message and an offer to be told.
+  // Nobody speaks Tamil yet: clear message and an offer to be told. Filters apply on click.
   const languages = page.getByRole("group", { name: "Session language" });
-  await languages.getByText("Tamil", { exact: true }).click();
-  await page.getByRole("button", { name: "Search" }).click();
+  await languages.getByRole("button", { name: "Tamil", exact: true }).click();
   await expect(page.getByText(/don't have doctors who speak Tamil yet/)).toBeVisible();
   await page.getByRole("button", { name: "Let me know when one joins" }).click();
   await expect(page.getByText("We'll let you know when one joins.")).toBeVisible();
 
   // Hindi matches. Search filters go in the request body, never the URL.
-  await languages.getByText("Tamil", { exact: true }).click();
-  await languages.getByText("Hindi", { exact: true }).click();
+  await languages.getByRole("button", { name: "Tamil", exact: true }).click();
   const [request] = await Promise.all([
     page.waitForRequest((r) => r.url().includes("/doctors/search/")),
-    page.getByRole("button", { name: "Search" }).click(),
+    languages.getByRole("button", { name: "Hindi", exact: true }).click(),
   ]);
   expect(request.method()).toBe("POST");
   expect(request.url()).not.toContain("hi");
+  expect(page.url()).not.toContain("hi");
   await expect(page.getByRole("link", { name: DOCTOR.name, exact: true })).toBeVisible();
   await expect(page.getByText("₹699", { exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: `View profile of ${DOCTOR.name}` }).click();
+  await page.getByRole("link", { name: DOCTOR.name, exact: true }).click();
   await expect(page.getByRole("heading", { name: DOCTOR.name })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Need help right now?" })).toBeVisible();
-  await expect(page.getByText("Open times (India time)")).toBeVisible();
+  await expect(page.getByText("Choose a time (India time)")).toBeVisible();
   await expect(page.getByText(/10:00\s*am/i).first()).toBeVisible();
   // The client never sees the doctor's contact details.
   const html = await page.content();
@@ -241,40 +241,65 @@ test("a client finds the doctor by language and sees open times", async ({ page 
   expect(html).not.toContain(DOCTOR.phone);
 
   await page.getByRole("button", { name: "Make this my doctor" }).click();
-  await expect(page.getByText("My doctor", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Remove as my doctor" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "My doctor", pressed: true })).toBeVisible();
 
   // Clients can't reach admin or doctor screens, or their APIs.
   await page.goto("/admin/doctors");
-  await expect(page).toHaveURL(/\/client\/search/);
+  await expect(page).toHaveURL(/\/doctors$/);
   expect((await page.request.get("/api/v1/admin/doctors/")).status()).toBe(403);
   expect((await page.request.get("/api/v1/doctor/profile/")).status()).toBe(403);
 });
 
+test("a visitor browses, picks a time, signs up and lands back on that time", async ({ page }) => {
+  // No account: the home page leads straight into the doctor list.
+  await page.goto("/");
+  await page.getByRole("button", { name: "Find my doctor" }).click();
+  await expect(page).toHaveURL(/\/doctors$/);
+  await page.getByRole("link", { name: DOCTOR.name, exact: true }).click();
+  await expect(page.getByText(DOCTOR.email)).toHaveCount(0);
+
+  const slot = page.getByRole("button", { name: /12:00\s*pm/i }).first();
+  const when = (await slot.getAttribute("aria-label"))!;
+  await slot.click();
+  await expect(page.getByText(/Create a free account to confirm this time/)).toBeVisible();
+  await page.getByRole("link", { name: "Create account and continue" }).click();
+
+  await page.getByLabel("Full name").fill("Ravi V");
+  await page.getByLabel("Email").fill("ravi@e2e.test");
+  await page.getByLabel("Mobile number").fill("9000000004");
+  await page.getByLabel("Date of birth").fill("1992-02-02");
+  await page.getByLabel("Password").fill("e2e visitor password");
+  await page.getByLabel(/terms of use/).check();
+  await page.getByLabel(/privacy policy/).check();
+  await page.getByRole("button", { name: "Create account" }).click();
+
+  // Straight back to the same doctor and time, ready to pay.
+  await expect(page).toHaveURL(/\/doctors\/[0-9a-f-]{36}\?type=video&at=/);
+  await expect(page.getByRole("heading", { name: "Check and pay" })).toBeVisible();
+  await expect(page.getByText(`${when} (India time)`)).toBeVisible();
+  await expect(page.getByRole("button", { name: /Pay ₹699/ })).toBeVisible();
+  await logOut(page);
+});
+
 async function openDoctorProfile(page: import("@playwright/test").Page) {
-  await page.goto("/client/search");
-  await page
-    .getByRole("group", { name: "Session language" })
-    .getByText("Hindi", { exact: true })
-    .click();
-  await page.getByRole("button", { name: "Search" }).click();
-  await page.getByRole("link", { name: `View profile of ${DOCTOR.name}` }).click();
+  await page.goto("/doctors");
+  await page.getByRole("link", { name: DOCTOR.name, exact: true }).click();
   await expect(page.getByRole("heading", { name: DOCTOR.name })).toBeVisible();
 }
 
 test("a client books and pays, then cancels free of charge", async ({ page }) => {
   await stubRazorpayCheckout(page);
   await logIn(page, CLIENT.email, CLIENT.password);
-  await expect(page).toHaveURL(/\/client\/search/);
+  await expect(page).toHaveURL(/\/doctors$/);
 
   await openDoctorProfile(page);
   await page
     .getByRole("button", { name: /10:00\s*am/i })
     .first()
     .click();
-  await expect(page.getByRole("heading", { name: "Book this session" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Check and pay" })).toBeVisible();
   await expect(page.getByText(/Free to cancel more than 24 hours before/)).toBeVisible();
-  await page.getByRole("button", { name: "Pay ₹699" }).click();
+  await page.getByRole("button", { name: /Pay ₹699/ }).click();
 
   // Paid through (stubbed) Razorpay Checkout, verified by the real API.
   await expect(page).toHaveURL(/\/client\/bookings\/[0-9a-f-]{36}$/);
@@ -299,7 +324,7 @@ test("a client books and pays, then cancels free of charge", async ({ page }) =>
     .getByRole("button", { name: /11:00\s*am/i })
     .first()
     .click();
-  await page.getByRole("button", { name: "Pay ₹699" }).click();
+  await page.getByRole("button", { name: /Pay ₹699/ }).click();
   await expect(page.getByText(/You're booked/)).toBeVisible();
 });
 

@@ -72,7 +72,14 @@ export function LoginForm() {
       </Card>
       <p className="text-center text-sm text-navy-600">
         New here?{" "}
-        <Link href="/register" className="font-semibold text-teal-800 underline">
+        <Link
+          href={
+            safeNext(params.get("next"))
+              ? `/register/client?next=${encodeURIComponent(safeNext(params.get("next"))!)}`
+              : "/register"
+          }
+          className="font-semibold text-teal-800 underline"
+        >
           Create an account
         </Link>
       </p>

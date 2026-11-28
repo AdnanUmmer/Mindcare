@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { PageTitle } from "@/components/ui";
+import { Loading, PageTitle } from "@/components/ui";
 
 import { RegisterForm } from "../register-form";
 
@@ -13,7 +14,9 @@ export default function DoctorRegisterPage() {
         title="Join MindCare as a doctor"
         intro="After you sign up you'll set up two-step sign-in, then add your credentials for our team to verify."
       />
-      <RegisterForm kind="doctor" />
+      <Suspense fallback={<Loading />}>
+        <RegisterForm kind="doctor" />
+      </Suspense>
     </div>
   );
 }

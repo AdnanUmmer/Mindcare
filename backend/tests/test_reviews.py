@@ -71,7 +71,7 @@ def review(s: dict[str, Any], rating: int = 5, text: str = "Very helpful and kin
     "method,url,allowed",
     [
         ("post", "/api/v1/client/bookings/{b}/review/", {"client"}),
-        ("get", "/api/v1/doctors/{d}/reviews/", {"client"}),
+        # /api/v1/doctors/{d}/reviews/ is public: see test_public_directory.py
         ("get", "/api/v1/doctor/reviews/", {"doctor"}),
         ("get", "/api/v1/admin/reviews/", {"admin"}),
         ("post", "/api/v1/admin/reviews/{b}/hide/", {"admin"}),

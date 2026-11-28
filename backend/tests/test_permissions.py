@@ -22,8 +22,7 @@ CLIENT, DOCTOR, ADMIN = Role.CLIENT, Role.DOCTOR, Role.ADMIN
 ANY = {CLIENT, DOCTOR, ADMIN}
 
 ENDPOINTS: list[tuple[str, str, set[str]]] = [
-    ("get", "/api/v1/catalog/languages/", ANY),
-    ("get", "/api/v1/catalog/specialties/", ANY),
+    # /api/v1/catalog/ lists are public: see test_public_directory.py
     ("get", "/api/v1/doctor/profile/", {DOCTOR}),
     ("patch", "/api/v1/doctor/profile/", {DOCTOR}),
     ("post", "/api/v1/doctor/profile/submit/", {DOCTOR}),
@@ -80,7 +79,7 @@ def test_doctor_and_admin_without_any_device_are_denied(as_role: Any, role: str)
 
 def test_client_with_optional_mfa_must_verify(as_role: Any) -> None:
     client, _ = as_role(CLIENT, mfa=True, verified=False)
-    assert client.get("/api/v1/catalog/languages/").status_code == 403
+    assert client.get("/api/v1/client/profile/").status_code == 403
 
 
 def test_client_without_mfa_is_allowed(as_role: Any) -> None:

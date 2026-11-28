@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 
-import { PageTitle } from "@/components/ui";
+import { Loading, PageTitle } from "@/components/ui";
 
 import { RegisterForm } from "../register-form";
 
@@ -13,7 +14,9 @@ export default function ClientRegisterPage() {
         title="Create your account"
         intro="Your doctor never sees your email or phone number. Everything happens inside MindCare."
       />
-      <RegisterForm kind="client" />
+      <Suspense fallback={<Loading />}>
+        <RegisterForm kind="client" />
+      </Suspense>
     </div>
   );
 }

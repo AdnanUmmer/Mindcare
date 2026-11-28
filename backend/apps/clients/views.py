@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from typing import Any
 
+from django.db.models import Q
 from django.http import Http404, HttpResponse
 from django.utils import timezone
 from rest_framework import status
@@ -13,9 +14,10 @@ from rest_framework.views import APIView
 from apps.audit.services import audit
 from apps.catalog.models import Language
 from apps.doctors.models import DoctorProfile
+from apps.reviews.views import rating_summary
 from apps.scheduling import services as scheduling
 from core import storage
-from core.permissions import IsClient
+from core.permissions import IsClient, PublicDirectory, mfa_satisfied
 
 from .models import ClientProfile, GenderPreference, LanguageAlert
 from .serializers import (
@@ -32,6 +34,27 @@ MAX_RESULTS = 50
 def _profile(request: Request) -> ClientProfile:
     profile, _ = ClientProfile.objects.get_or_create(user=request.user)
     return profile
+
+
+def _visitor_profile(request: Request) -> ClientProfile | None:
+    """The signed-in client's profile, or None for visitors and other roles."""
+    user = request.user
+    if user is None or not user.is_authenticated or user.role != "client":
+        return None
+    if not mfa_satisfied(user):
+        return None
+    return _profile(request)
+
+
+def _soonest(doctor: DoctorProfile, session_type: str) -> datetime.datetime | None:
+    if session_type != "any":
+        return scheduling.first_available(doctor, session_type)
+    found = [
+        scheduling.first_available(doctor, kind)
+        for kind in scheduling.SESSION_TYPES
+        if getattr(doctor, f"fee_{kind}_paise") is not None
+    ]
+    return min((f for f in found if f), default=None)
 
 
 def _directory() -> Any:
@@ -96,30 +119,43 @@ class LanguageAlertDetailView(APIView):
 
 
 class DoctorSearchView(APIView):
-    """Language-matched doctor search (PRD §3, §4). Never shows language mismatches."""
+    """Doctor search (PRD §3, §4), open to visitors (decision of 2026-11-28).
 
-    permission_classes = [IsClient]
+    Language matching: when languages are chosen (or a signed-in client has
+    preferred languages), only doctors who speak one of them are shown, never
+    mismatches. A visitor who hasn't chosen a language sees every doctor.
+    """
+
+    permission_classes = [PublicDirectory]
+    public_post = True  # a read-only search; filters stay out of URLs and logs
+    throttle_scope = "directory"
 
     def post(self, request: Request) -> Response:
         serializer = SearchSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         f = serializer.validated_data
-        profile = _profile(request)
+        profile = _visitor_profile(request)
+        my_doctor_id = profile.my_doctor_id if profile else None
 
-        languages = f.get("languages") or list(
-            profile.preferred_languages.filter(is_active=True).values_list("code", flat=True)
+        languages = f.get("languages") or (
+            list(profile.preferred_languages.filter(is_active=True).values_list("code", flat=True))
+            if profile
+            else []
         )
-        if not languages:
-            return Response({"languages": ["Choose at least one language."]}, status=400)
 
         session_type = f["session_type"]
-        fee_field = f"fee_{session_type}_paise"
-        qs = _directory().filter(languages__code__in=languages, **{f"{fee_field}__isnull": False})
-        if "max_fee_paise" in f:
-            qs = qs.filter(**{f"{fee_field}__lte": f["max_fee_paise"]})
+        qs = _directory()
+        if languages:
+            qs = qs.filter(languages__code__in=languages)
+        kinds = scheduling.SESSION_TYPES if session_type == "any" else (session_type,)
+        offers = Q()
+        for kind in kinds:
+            limit = {f"fee_{kind}_paise__lte": f["max_fee_paise"]} if "max_fee_paise" in f else {}
+            offers |= Q(**{f"fee_{kind}_paise__isnull": False}, **limit)
+        qs = qs.filter(offers)
         if f.get("specialty"):
             qs = qs.filter(specialties__slug=f["specialty"], specialties__is_active=True)
-        gender = f.get("gender") or profile.gender_preference
+        gender = f.get("gender") or (profile.gender_preference if profile else GenderPreference.ANY)
         if gender != GenderPreference.ANY:
             qs = qs.filter(gender=gender)
 
@@ -127,17 +163,22 @@ class DoctorSearchView(APIView):
         results = []
         for doctor in qs.distinct():
             if f.get("available_on"):
-                day_slots = scheduling.slots(doctor, session_type, f["available_on"], 1)
+                day_slots = sorted(
+                    s
+                    for kind in kinds
+                    if getattr(doctor, f"fee_{kind}_paise") is not None
+                    for s in scheduling.slots(doctor, kind, f["available_on"], 1)
+                )
                 if not day_slots:
                     continue
                 next_available[doctor.id] = day_slots[0]
             else:
-                next_available[doctor.id] = scheduling.first_available(doctor, session_type)
+                next_available[doctor.id] = _soonest(doctor, session_type)
             results.append(doctor)
 
-        far = datetime.datetime.max.replace(tzinfo=datetime.UTC)
+        summaries = {d.id: rating_summary(d) for d in results}
         results.sort(
-            key=lambda d: (d.id != profile.my_doctor_id, next_available[d.id] or far, str(d.id))
+            key=_sort_key(f["sort"], session_type, my_doctor_id, next_available, summaries)
         )
         results = results[:MAX_RESULTS]
 
@@ -160,7 +201,11 @@ class DoctorSearchView(APIView):
             else:
                 message = "No doctors match all of these filters. Try removing one or two."
 
-        context = {"my_doctor_id": profile.my_doctor_id, "next_available": next_available}
+        context = {
+            "my_doctor_id": my_doctor_id,
+            "next_available": next_available,
+            "summaries": summaries,
+        }
         return Response(
             {
                 "results": PublicDoctorSerializer(results, many=True, context=context).data,
@@ -168,6 +213,37 @@ class DoctorSearchView(APIView):
                 "can_notify_languages": can_notify,
             }
         )
+
+
+def _sort_key(
+    sort: str,
+    session_type: str,
+    my_doctor_id: Any,
+    next_available: dict[Any, datetime.datetime | None],
+    summaries: dict[Any, dict[str, Any]],
+) -> Any:
+    """'My doctor' always comes first; then the chosen order; ties by soonest, then id."""
+    far = datetime.datetime.max.replace(tzinfo=datetime.UTC)
+
+    def price(d: DoctorProfile) -> int:
+        kinds = scheduling.SESSION_TYPES if session_type == "any" else (session_type,)
+        fees = [getattr(d, f"fee_{k}_paise") for k in kinds]
+        return min(f for f in fees if f is not None)
+
+    def key(d: DoctorProfile) -> tuple[Any, ...]:
+        soon = next_available[d.id] or far
+        if sort == "rating":
+            avg = summaries[d.id]["rating_average"] or 0
+            primary: Any = (-avg, -summaries[d.id]["review_count"])
+        elif sort == "price_low":
+            primary = price(d)
+        elif sort == "price_high":
+            primary = -price(d)
+        else:  # soonest
+            primary = 0
+        return (d.id != my_doctor_id, primary, soon, str(d.id))
+
+    return key
 
 
 def _approved_or_404(doctor_id: str) -> DoctorProfile:
@@ -178,20 +254,22 @@ def _approved_or_404(doctor_id: str) -> DoctorProfile:
 
 
 class PublicDoctorDetailView(APIView):
-    permission_classes = [IsClient]
+    permission_classes = [PublicDirectory]
+    throttle_scope = "directory"
 
     def get(self, request: Request, doctor_id: str) -> Response:
         doctor = _approved_or_404(doctor_id)
-        profile = _profile(request)
+        profile = _visitor_profile(request)
         context = {
-            "my_doctor_id": profile.my_doctor_id,
-            "next_available": {doctor.id: scheduling.first_available(doctor, "video")},
+            "my_doctor_id": profile.my_doctor_id if profile else None,
+            "next_available": {doctor.id: _soonest(doctor, "any")},
         }
         return Response(PublicDoctorSerializer(doctor, context=context).data)
 
 
 class DoctorSlotsView(APIView):
-    permission_classes = [IsClient]
+    permission_classes = [PublicDirectory]
+    throttle_scope = "directory"
 
     def get(self, request: Request, doctor_id: str) -> Response:
         doctor = _approved_or_404(doctor_id)
@@ -213,7 +291,8 @@ class DoctorSlotsView(APIView):
 class DoctorPhotoView(APIView):
     """Serves only the current profile photo of an approved doctor."""
 
-    permission_classes = [IsClient]
+    permission_classes = [PublicDirectory]
+    throttle_scope = "directory"
 
     def get(self, request: Request, doctor_id: str) -> HttpResponse:
         doctor = _approved_or_404(doctor_id)

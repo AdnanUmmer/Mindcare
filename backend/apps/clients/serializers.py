@@ -56,7 +56,10 @@ class SearchSerializer(serializers.Serializer):
     )
     specialty = serializers.SlugField(max_length=64, required=False)
     gender = serializers.ChoiceField(choices=GenderPreference.choices, required=False)
-    session_type = serializers.ChoiceField(choices=SESSION_TYPES, default="video")
+    session_type = serializers.ChoiceField(choices=(*SESSION_TYPES, "any"), default="video")
+    sort = serializers.ChoiceField(
+        choices=("soonest", "rating", "price_low", "price_high"), default="soonest"
+    )
     max_fee_paise = serializers.IntegerField(min_value=0, required=False)
     available_on = serializers.DateField(required=False)
 
@@ -114,15 +117,19 @@ class PublicDoctorSerializer(serializers.ModelSerializer):
     rating_average = serializers.SerializerMethodField()
     review_count = serializers.SerializerMethodField()
 
-    def get_rating_average(self, p: DoctorProfile) -> float | None:
+    def _summary(self, p: DoctorProfile) -> dict[str, Any]:
+        cached = self.context.get("summaries", {}).get(p.id)
+        if cached is not None:
+            return cached
         from apps.reviews.views import rating_summary
 
-        return rating_summary(p)["rating_average"]
+        return rating_summary(p)
+
+    def get_rating_average(self, p: DoctorProfile) -> float | None:
+        return self._summary(p)["rating_average"]
 
     def get_review_count(self, p: DoctorProfile) -> int:
-        from apps.reviews.views import rating_summary
-
-        return int(rating_summary(p)["review_count"])
+        return int(self._summary(p)["review_count"])
 
     def get_accepts_bookings(self, p: DoctorProfile) -> bool:
         return bool(p.razorpay_account_id)

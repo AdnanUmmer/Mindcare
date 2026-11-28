@@ -77,7 +77,7 @@ describe("RequireRole", async () => {
   it("never renders the page for the wrong role", async () => {
     session.me = me({ role: "client", mfa_required: false });
     render(page());
-    await waitFor(() => expect(replace).toHaveBeenCalledWith("/client/search"));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith("/doctors"));
     expect(screen.queryByText("Secret doctor page")).not.toBeInTheDocument();
   });
 

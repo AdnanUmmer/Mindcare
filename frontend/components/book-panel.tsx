@@ -8,7 +8,7 @@ import { formatDateTime, rupees } from "@/lib/format";
 import { payWithRazorpay } from "@/lib/razorpay";
 import type { Checkout, ClientBooking, PublicDoctor, SessionType } from "@/lib/types";
 
-import { Button, Card, Notice } from "./ui";
+import { Button, Notice } from "./ui";
 
 /** Confirm a chosen time, then pay through Razorpay Checkout. */
 export function BookPanel({
@@ -80,23 +80,22 @@ export function BookPanel({
   }
 
   return (
-    <Card className="space-y-4 border-teal-700/40">
-      <h3 className="text-lg font-semibold text-navy-900">Book this session</h3>
-      <dl className="grid gap-3 text-sm sm:grid-cols-3">
-        <div>
-          <dt className="font-semibold text-navy-800">When (India time)</dt>
-          <dd className="text-navy-800">{formatDateTime(startAt)}, 50 minutes</dd>
-        </div>
-        <div>
-          <dt className="font-semibold text-navy-800">Type</dt>
-          <dd className="text-navy-800">{sessionType === "video" ? "Video" : "Chat"}</dd>
-        </div>
-        <div>
-          <dt className="font-semibold text-navy-800">Fee</dt>
-          <dd className="text-navy-800">{rupees(fee)}</dd>
-        </div>
+    <div className="space-y-4">
+      <h3 className="text-lg font-semibold text-navy-900">Check and pay</h3>
+      <dl className="divide-y divide-line rounded-2xl bg-offwhite px-4 text-sm">
+        {[
+          ["Doctor", doctor.full_name],
+          ["When", `${formatDateTime(startAt)} (India time)`],
+          ["Session", `${sessionType === "video" ? "Video call" : "Chat"}, 50 minutes`],
+          ["Fee", rupees(fee)],
+        ].map(([label, value]) => (
+          <div key={label} className="flex justify-between gap-4 py-2.5">
+            <dt className="text-navy-600">{label}</dt>
+            <dd className="text-right font-semibold text-navy-900">{value}</dd>
+          </div>
+        ))}
       </dl>
-      <p className="text-sm text-navy-600">
+      <p className="text-xs leading-relaxed text-navy-600">
         Free to cancel more than 24 hours before. Cancelling 1 to 24 hours before costs half the
         fee, and less than an hour before costs the full fee. If your doctor cancels, you get a full
         refund.
@@ -111,17 +110,15 @@ export function BookPanel({
           .
         </Notice>
       )}
-      <div className="flex flex-wrap gap-3">
-        <Button onClick={start} busy={busy} disabled={Boolean(held)}>
-          Pay {rupees(fee)}
-        </Button>
-        <Button variant="quiet" onClick={onCancel}>
-          Choose another time
-        </Button>
-      </div>
-      <p className="text-xs text-navy-600">
-        Payment is handled by Razorpay. MindCare never sees your card or UPI details.
+      <Button onClick={start} busy={busy} disabled={Boolean(held)} className="w-full py-3">
+        Pay {rupees(fee)} securely
+      </Button>
+      <p className="text-center text-xs text-navy-600">
+        UPI, cards and netbanking through Razorpay. MindCare never sees your payment details.
       </p>
-    </Card>
+      <button type="button" onClick={onCancel} className="w-full text-sm text-navy-600 underline">
+        Choose another time
+      </button>
+    </div>
   );
 }

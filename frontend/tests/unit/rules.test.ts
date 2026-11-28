@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { fromDisplay, toDisplay } from "@/app/admin/settings/settings";
-import { groupByDay } from "@/app/client/doctors/[id]/doctor-detail";
-import { searchBody } from "@/app/client/search/search";
+import { EMPTY_FILTERS, friendlyWhen, groupByDay, lowestFee, searchBody } from "@/lib/directory";
 import { ALLOWED_BODIES, requiredDocuments } from "@/lib/labels";
 import { actionsFor } from "@/lib/verification";
 
@@ -34,17 +33,11 @@ describe("doctor rules mirror the backend", () => {
 });
 
 describe("search", () => {
-  const base = {
-    languages: ["hi"],
-    specialty: "",
-    gender: "any" as const,
-    session_type: "video" as const,
-    max_fee: "",
-    available_on: "",
-  };
+  const base = { ...EMPTY_FILTERS, languages: ["hi"] };
 
-  it("sends only the filters that are set", () => {
-    expect(searchBody(base)).toEqual({ languages: ["hi"], session_type: "video" });
+  it("sends only the filters that are set, plus type and order", () => {
+    expect(searchBody(base)).toEqual({ languages: ["hi"], session_type: "any", sort: "soonest" });
+    expect(searchBody(EMPTY_FILTERS)).toEqual({ session_type: "any", sort: "soonest" });
   });
 
   it("converts the fee to paise and passes the other filters through", () => {
@@ -53,12 +46,15 @@ describe("search", () => {
         ...base,
         specialty: "anxiety",
         gender: "female",
+        session_type: "video",
         max_fee: "800",
         available_on: "2026-12-03",
+        sort: "rating",
       }),
     ).toEqual({
       languages: ["hi"],
       session_type: "video",
+      sort: "rating",
       specialty: "anxiety",
       gender: "female",
       max_fee_paise: 80000,
@@ -68,6 +64,24 @@ describe("search", () => {
 
   it("drops a fee it can't read rather than sending null", () => {
     expect(searchBody({ ...base, max_fee: "lots" })).not.toHaveProperty("max_fee_paise");
+  });
+});
+
+describe("doctor cards", () => {
+  const doctor = (video: number | null, chat: number | null) =>
+    ({ fee_video_paise: video, fee_chat_paise: chat }) as Parameters<typeof lowestFee>[0];
+
+  it("shows the cheaper of video and chat as the 'from' price", () => {
+    expect(lowestFee(doctor(59900, 39900))).toEqual({ paise: 39900, type: "chat" });
+    expect(lowestFee(doctor(59900, null))).toEqual({ paise: 59900, type: "video" });
+    expect(lowestFee(doctor(null, null))).toBeNull();
+  });
+
+  it("says today and tomorrow in India time", () => {
+    const now = new Date("2026-12-01T06:00:00Z"); // 11:30 am IST, 1 Dec
+    expect(friendlyWhen("2026-12-01T10:30:00Z", now)).toBe("Today, 4:00 pm");
+    expect(friendlyWhen("2026-12-01T19:30:00Z", now)).toBe("Tomorrow, 1:00 am"); // 2 Dec IST
+    expect(friendlyWhen("2026-12-07T04:30:00Z", now)).toMatch(/^Mon,? 7 Dec, 10:00 am$/);
   });
 });
 

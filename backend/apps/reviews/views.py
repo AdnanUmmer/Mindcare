@@ -18,7 +18,7 @@ from apps.audit.services import audit
 from apps.bookings.models import Booking, BookingStatus
 from apps.doctors.models import DoctorProfile
 from apps.scheduling import services as scheduling
-from core.permissions import IsAdmin, IsClient, IsDoctor
+from core.permissions import IsAdmin, IsClient, IsDoctor, PublicDirectory
 
 from .models import Review
 
@@ -104,7 +104,11 @@ class ClientReviewView(APIView):
 
 
 class PublicDoctorReviewsView(APIView):
-    permission_classes = [IsClient]
+    """Open to visitors (decision of 2026-11-28). Reviews show 'Verified client' and a
+    month only, never who wrote them."""
+
+    permission_classes = [PublicDirectory]
+    throttle_scope = "directory"
 
     def get(self, request: Request, doctor_id: str) -> Response:
         from apps.clients.views import _approved_or_404

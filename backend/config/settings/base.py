@@ -130,7 +130,12 @@ REST_FRAMEWORK = {
         "rest_framework.parsers.MultiPartParser",
     ],
     "DEFAULT_THROTTLE_CLASSES": ["rest_framework.throttling.ScopedRateThrottle"],
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min", "mfa": "5/min", "register": "10/hour"},
+    "DEFAULT_THROTTLE_RATES": {
+        "login": "10/min",
+        "mfa": "5/min",
+        "register": "10/hour",
+        "directory": "120/min",  # public doctor directory, per IP or user
+    },
     "EXCEPTION_HANDLER": "core.exceptions.safe_exception_handler",
     "UNAUTHENTICATED_USER": None,
 }

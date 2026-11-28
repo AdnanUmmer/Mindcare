@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
 
-import { HelplineFooter } from "@/components/crisis";
-import { SiteHeader } from "@/components/header";
+import { Suspense } from "react";
+
+import { HeaderPlaceholder, SiteHeader } from "@/components/header";
+import { PageFrame } from "@/components/page-frame";
+import { SiteFooter } from "@/components/site-footer";
 import { SessionProvider } from "@/lib/session";
 
 import "./globals.css";
@@ -14,8 +17,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 export const metadata: Metadata = {
   title: { default: "MindCare", template: "%s · MindCare" },
   description: "Talk to a verified psychologist, counsellor or psychiatrist in your language.",
-  // Signed-in pages are private. Keep the whole app out of search engines until the
-  // public pages are designed.
+  // Keep the whole app out of search engines until launch (real doctors, legal pages).
   robots: { index: false, follow: false },
 };
 
@@ -30,11 +32,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <SessionProvider>
-          <SiteHeader />
-          <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-8 sm:px-6 sm:py-12">
-            {children}
-          </main>
-          <HelplineFooter />
+          {/* Both read the current URL, which is only known at request time. */}
+          <Suspense fallback={<HeaderPlaceholder />}>
+            <SiteHeader />
+          </Suspense>
+          <Suspense fallback={<main id="main" className="w-full flex-1" />}>
+            <PageFrame>{children}</PageFrame>
+          </Suspense>
+          <SiteFooter />
         </SessionProvider>
       </body>
     </html>

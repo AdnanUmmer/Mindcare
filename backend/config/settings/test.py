@@ -58,6 +58,7 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {
     "login": "1000/min",
     "mfa": "1000/min",
     "register": "1000/min",
+    "directory": "10000/min",
 }
 
 # pgserver logs at interpreter exit, after pytest has closed the streams.

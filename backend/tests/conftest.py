@@ -81,3 +81,43 @@ def as_role(make_user: Callable[..., User]) -> Callable[..., tuple[APIClient, Us
         return login(APIClient(), user, verified=verified), user
 
     return _as
+
+
+@pytest.fixture
+def make_doctor(make_user: Callable[..., User]) -> Callable[..., DoctorProfile]:
+    """An approved (by default) doctor with fees, languages and Monday 10:00-12:00 hours."""
+    from apps.catalog.models import Language, Specialty
+    from apps.doctors.models import VerificationStatus
+    from apps.scheduling.models import AvailabilityRule
+
+    def _make(
+        *,
+        languages: tuple[str, ...] = ("en",),
+        gender: str = "female",
+        fee_video: int | None = 59900,
+        fee_chat: int | None = None,
+        specialties: tuple[str, ...] = (),
+        status: str = VerificationStatus.APPROVED,
+        weekday: int | None = 0,
+    ) -> DoctorProfile:
+        user = make_user(Role.DOCTOR)
+        p = user.doctor_profile
+        p.gender = gender
+        p.fee_video_paise = fee_video
+        p.fee_chat_paise = fee_chat
+        p.qualification = "M.Phil"
+        p.verification_status = status
+        p.save()
+        p.languages.set(Language.objects.filter(code__in=languages))
+        p.specialties.set(Specialty.objects.filter(slug__in=specialties))
+        if weekday is not None:
+            AvailabilityRule.objects.create(
+                doctor=p,
+                weekday=weekday,
+                start_time=datetime.time(10),
+                end_time=datetime.time(12),
+                offers_chat=True,
+            )
+        return p
+
+    return _make

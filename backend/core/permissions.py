@@ -65,6 +65,15 @@ class IsAdmin(_HasRole):
     role = "admin"
 
 
+class PublicDirectory(BasePermission):
+    """The public doctor directory (decision of 2026-11-28): approved doctors' public
+    profiles, open times and reviews, readable by anyone, signed in or not. Views using
+    this must serve only public profile data (never contact details) and be throttled."""
+
+    def has_permission(self, request: Request, view: Any) -> bool:
+        return request.method in ("GET", "HEAD", "OPTIONS") or getattr(view, "public_post", False)
+
+
 class IsSessionParty(IsVerified):
     """A verified client or doctor. Whether they belong to *this* booking is checked by
     apps.clinical.services, which also refuses admins outright."""

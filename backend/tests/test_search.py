@@ -11,7 +11,6 @@ from apps.catalog.models import Language, Specialty
 from apps.clients.models import LanguageAlert
 from apps.doctors import services as doctor_services
 from apps.doctors.models import DoctorProfile, VerificationAction, VerificationStatus
-from apps.scheduling.models import AvailabilityRule
 
 from .conftest import PNG_BYTES
 
@@ -20,39 +19,7 @@ SEARCH = "/api/v1/doctors/search/"
 PROFILE = "/api/v1/client/profile/"
 
 
-@pytest.fixture
-def make_doctor(make_user: Any) -> Any:
-    def _make(
-        *,
-        languages: tuple[str, ...] = ("en",),
-        gender: str = "female",
-        fee_video: int | None = 59900,
-        fee_chat: int | None = None,
-        specialties: tuple[str, ...] = (),
-        status: str = VerificationStatus.APPROVED,
-        weekday: int | None = 0,
-    ) -> DoctorProfile:
-        user = make_user(Role.DOCTOR)
-        p = user.doctor_profile
-        p.gender = gender
-        p.fee_video_paise = fee_video
-        p.fee_chat_paise = fee_chat
-        p.qualification = "M.Phil"
-        p.verification_status = status
-        p.save()
-        p.languages.set(Language.objects.filter(code__in=languages))
-        p.specialties.set(Specialty.objects.filter(slug__in=specialties))
-        if weekday is not None:
-            AvailabilityRule.objects.create(
-                doctor=p,
-                weekday=weekday,
-                start_time=datetime.time(10),
-                end_time=datetime.time(12),
-                offers_chat=True,
-            )
-        return p
-
-    return _make
+# make_doctor lives in conftest.py (shared with test_public_directory.py).
 
 
 @pytest.fixture
@@ -75,8 +42,10 @@ def test_only_approved_doctors_with_matching_language(client_api: Any, make_doct
     assert ids(res) == [str(hindi.id)]
 
 
-def test_language_is_required_when_profile_has_none(client_api: Any) -> None:
-    assert client_api.post(SEARCH, {}, format="json").status_code == 400
+def test_no_language_chosen_shows_every_doctor(client_api: Any, make_doctor: Any) -> None:
+    a = make_doctor(languages=("hi",))
+    b = make_doctor(languages=("ta",))
+    assert sorted(ids(client_api.post(SEARCH, {}, format="json"))) == sorted([str(a.id), str(b.id)])
 
 
 def test_defaults_to_profile_languages_and_gender(client_api: Any, make_doctor: Any) -> None:

@@ -39,7 +39,28 @@ const nextConfig: NextConfig = {
     ];
   },
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // The session room needs the camera and microphone for 100ms video. Everywhere
+      // else they stay switched off. (Later rules override earlier ones for this key.)
+      {
+        source: "/session/:path*",
+        headers: [
+          {
+            key: "Permissions-Policy",
+            value:
+              'camera=(self), microphone=(self), geolocation=(), payment=(self "https://api.razorpay.com")',
+          },
+        ],
+      },
+    ];
+  },
+  async redirects() {
+    // The doctor directory moved to public pages (decision of 2026-11-28).
+    return [
+      { source: "/client/search", destination: "/doctors", permanent: true },
+      { source: "/client/doctors/:id", destination: "/doctors/:id", permanent: true },
+    ];
   },
 };
 

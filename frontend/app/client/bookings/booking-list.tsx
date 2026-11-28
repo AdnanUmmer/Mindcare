@@ -55,7 +55,7 @@ function BookingListInner() {
         {upcoming.length === 0 ? (
           <div className="space-y-3">
             <p className="text-navy-600">No sessions booked.</p>
-            <ButtonLink href="/client/search">Find a doctor</ButtonLink>
+            <ButtonLink href="/doctors">Find a doctor</ButtonLink>
           </div>
         ) : (
           <BookingRows items={upcoming} />

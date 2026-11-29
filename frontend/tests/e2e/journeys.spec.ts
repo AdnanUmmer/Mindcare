@@ -384,6 +384,7 @@ test("a client books and pays, then cancels free of charge", async ({ page }) =>
 
 test("the doctor sees the session without client contact details and cancels it", async ({
   page,
+  browser,
 }) => {
   await logIn(page, DOCTOR.email, DOCTOR.password);
   await page.getByLabel("6-digit code").fill(await freshTotp(doctorSecret, used));
@@ -407,6 +408,18 @@ test("the doctor sees the session without client contact details and cancels it"
   const past = page.locator("section", { has: page.getByRole("heading", { name: "Past" }) });
   await expect(past.getByText("Cancelled by you", { exact: true })).toBeVisible();
   await expect(past.getByText("Cancelled by client", { exact: true })).toBeVisible();
+
+  // The client gets a full refund and a shortcut back to the same doctor.
+  const client = await signedIn(browser, "client");
+  await client.goto("/client/bookings");
+  await client
+    .getByRole("link", { name: /11:00\s*am/i })
+    .first()
+    .click();
+  await expect(client.getByText(/Your doctor had to cancel/)).toBeVisible();
+  await client.getByRole("link", { name: `Rebook with ${DOCTOR.name}` }).click();
+  await expect(client.getByRole("heading", { name: DOCTOR.name })).toBeVisible();
+  await client.close();
 
   // Calendar page explains exactly what goes into Google (no Google keys in tests).
   await page.getByRole("link", { name: "Calendar" }).click();

@@ -73,7 +73,8 @@ def _booking_message(kind: str, role: str, booking: object) -> Message:
         Kind.CANCELLED_BY_DOCTOR: (
             "Your MindCare session was cancelled",
             f"We're sorry: your doctor had to cancel your session on {start}. "
-            "You'll get a full refund to your original payment method.",
+            "You'll get a full refund to your original payment method. You can book "
+            "the same doctor again, or someone else, from the link below.",
         ),
         Kind.CANCELLED_BY_CLIENT: (
             "A MindCare session was cancelled",

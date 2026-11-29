@@ -306,6 +306,9 @@ GOOGLE_OAUTH_CLIENT_SECRET = env("GOOGLE_OAUTH_CLIENT_SECRET", default="")
 # e.g. https://app.example.in/api/v1/doctor/calendar/callback/ (must match Google's console)
 GOOGLE_OAUTH_REDIRECT_URI = env("GOOGLE_OAUTH_REDIRECT_URI", default="")
 
+# Test servers only: allows `manage.py create_demo_accounts`.
+MINDCARE_ALLOW_DEMO_ACCOUNTS = env.bool("MINDCARE_ALLOW_DEMO_ACCOUNTS", default=False)
+
 # --- DPDP (decisions of 2026-11-28; periods to be confirmed by a lawyer) --------------
 DATA_EXPORT_DAYS = 7  # how long a "copy of my data" download stays available
 CLINICAL_RETENTION_DAYS = 3 * 365  # notes and chat of an erased account, then shredded

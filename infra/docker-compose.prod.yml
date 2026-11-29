@@ -1,0 +1,107 @@
+# Production on one VPS (Hostinger, India location). See docs/DEPLOY.md.
+#
+#   cd infra
+#   cp .env.production.example .env.production   # then fill it in
+#   docker compose -f docker-compose.prod.yml --env-file .env.production up -d --build
+#
+# Only Caddy is reachable from the internet (ports 80/443). Postgres, Redis and the app
+# containers talk on a private Docker network. Data lives in named volumes.
+
+x-backend: &backend
+  build: ../backend
+  env_file: .env.production
+  restart: unless-stopped
+  volumes:
+    - media:/data/media
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_started
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOMAIN: ${DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [frontend, backend]
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        API_ORIGIN: http://backend:8000
+        SITE_URL: ${SITE_URL}
+        ALLOW_INDEXING: ${ALLOW_INDEXING:-false}
+    restart: unless-stopped
+    environment:
+      API_ORIGIN: http://backend:8000
+
+  backend:
+    <<: *backend
+
+  # Background jobs: reminders, settlements, calendar sync, payouts, purges.
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "config", "worker", "--loglevel=info", "--concurrency=2"]
+
+  # Exactly one scheduler.
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "config", "beat", "--loglevel=info", "--schedule=/tmp/celerybeat-schedule"]
+
+  postgres:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: mindcare
+      POSTGRES_USER: mindcare
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U mindcare -d mindcare"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+
+  # Nightly database dump, 14 days kept. Copy ./backups off the server too (docs/DEPLOY.md).
+  backup:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - ./backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint:
+      - sh
+      - -c
+      - |
+        while true; do
+          pg_dump -h postgres -U mindcare -d mindcare -Fc -f /backups/mindcare-$$(date +%F).dump
+          find /backups -name 'mindcare-*.dump' -mtime +14 -delete
+          sleep 86400
+        done
+
+volumes:
+  pgdata:
+  redisdata:
+  media:
+  caddy_data:
+  caddy_config:

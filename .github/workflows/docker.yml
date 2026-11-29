@@ -1,0 +1,36 @@
+name: docker
+
+# Builds the production images (docs/DEPLOY.md) so a broken Dockerfile shows up here,
+# not on the server. Nothing is pushed anywhere.
+on:
+  push:
+    paths: ["backend/**", "frontend/**", "infra/**", ".github/workflows/docker.yml"]
+  pull_request:
+    paths: ["backend/**", "frontend/**", "infra/**", ".github/workflows/docker.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build backend image
+        run: docker build -t mindcare-backend ./backend
+      - name: Backend image starts Django with production settings
+        run: |
+          docker run --rm \
+            -e DJANGO_SECRET_KEY=ci-only -e DATABASE_URL=postgres://u:p@localhost/db \
+            -e REDIS_URL=redis://localhost:6379/0 \
+            -e MINDCARE_PII_KEYS=v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e MINDCARE_DOCUMENT_KEYS=v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e MINDCARE_BLIND_INDEX_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            -e MINDCARE_CLINICAL_KEYS=v1:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+            mindcare-backend python manage.py check --deploy --fail-level ERROR
+      - name: Build frontend image
+        run: docker build -t mindcare-frontend --build-arg SITE_URL=https://example.in ./frontend
+      - name: Compose file is valid
+        run: |
+          cp infra/.env.production.example infra/.env.production
+          docker compose -f infra/docker-compose.prod.yml --env-file infra/.env.production config -q

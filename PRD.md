@@ -50,7 +50,7 @@ Matching rule: client-selected language must be in doctor's language list. If ze
   - More than 24 hours before: free.
   - 1 to 24 hours before: 50% fee.
   - Less than 1 hour before or no-show: 100% fee.
-  - Doctor cancellation: full refund plus priority rebooking. Priority rebooking means the client can book the same doctor again without paying: the cancelled booking's fee is applied to the new one instead of being refunded, if the client chooses that. (Decided by Adnan, 2026-11-28.)
+  - Doctor cancellation: full refund plus priority rebooking. Priority rebooking means: the full refund goes out automatically, and the client gets a "Rebook with this doctor" shortcut (on the session page and in the cancellation email) that opens the same doctor's open times. The client pays for the new booking as usual. (Decided by Adnan, 2026-11-29, replacing the 2026-11-28 "carry the payment over" idea.)
 - Payouts: weekly to doctor bank accounts after KYC. Refunds through Razorpay.
 - Razorpay Route splits the payment at capture time.
 

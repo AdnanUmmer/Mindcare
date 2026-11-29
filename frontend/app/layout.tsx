@@ -7,6 +7,7 @@ import { HeaderPlaceholder, SiteHeader } from "@/components/header";
 import { PageFrame } from "@/components/page-frame";
 import { SiteFooter } from "@/components/site-footer";
 import { SessionProvider } from "@/lib/session";
+import { ALLOW_INDEXING, SITE_URL } from "@/lib/site";
 
 import "./globals.css";
 
@@ -14,11 +15,23 @@ import "./globals.css";
 // so visitors' browsers never contact Google.
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 
+const DESCRIPTION =
+  "Private video and chat sessions with verified psychologists, counsellors and psychiatrists, in your language. Online therapy made for India.";
+
 export const metadata: Metadata = {
-  title: { default: "MindCare", template: "%s · MindCare" },
-  description: "Talk to a verified psychologist, counsellor or psychiatrist in your language.",
-  // Keep the whole app out of search engines until launch (real doctors, legal pages).
-  robots: { index: false, follow: false },
+  metadataBase: new URL(SITE_URL),
+  title: { default: "MindCare: online therapy in your language", template: "%s · MindCare" },
+  description: DESCRIPTION,
+  applicationName: "MindCare",
+  openGraph: {
+    type: "website",
+    siteName: "MindCare",
+    locale: "en_IN",
+    title: "MindCare: online therapy in your language",
+    description: DESCRIPTION,
+  },
+  // Off until launch (ALLOW_INDEXING=true). Private pages are also blocked in robots.ts.
+  robots: ALLOW_INDEXING ? { index: true, follow: true } : { index: false, follow: false },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

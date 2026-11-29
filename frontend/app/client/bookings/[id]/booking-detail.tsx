@@ -62,6 +62,22 @@ function BookingDetailInner() {
         {booking.status === "confirmed" && (
           <ButtonLink href={`/session/${booking.id}`}>Go to session</ButtonLink>
         )}
+        {booking.status === "cancelled_doctor" && (
+          // Priority rebooking (PRD §5, decided 2026-11-29): the refund is automatic, and
+          // this takes the client straight to the same doctor's open times.
+          <div className="space-y-2">
+            <ButtonLink href={`/doctors/${booking.doctor.id}?type=${booking.session_type}`}>
+              Rebook with {booking.doctor.full_name}
+            </ButtonLink>
+            <p className="text-sm text-navy-600">
+              Or{" "}
+              <Link href="/doctors" className="font-semibold text-teal-800 underline">
+                choose another doctor
+              </Link>
+              . Your refund for this session is already on its way.
+            </p>
+          </div>
+        )}
       </Card>
       <ReviewForm
         bookingId={booking.id}

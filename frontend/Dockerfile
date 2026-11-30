@@ -12,7 +12,9 @@ ENV API_ORIGIN=$API_ORIGIN
 # Used for links in page metadata, the sitemap, and whether search engines may index.
 ARG SITE_URL=http://localhost:3000
 ARG ALLOW_INDEXING=false
-ENV SITE_URL=$SITE_URL ALLOW_INDEXING=$ALLOW_INDEXING
+# true while sample doctors are loaded: a "Demo site" banner on every page.
+ARG DEMO_MODE=false
+ENV SITE_URL=$SITE_URL ALLOW_INDEXING=$ALLOW_INDEXING DEMO_MODE=$DEMO_MODE
 RUN npm run build
 
 FROM node:24-slim

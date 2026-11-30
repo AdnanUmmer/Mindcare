@@ -39,6 +39,7 @@ services:
         API_ORIGIN: http://backend:8000
         SITE_URL: ${SITE_URL}
         ALLOW_INDEXING: ${ALLOW_INDEXING:-false}
+        DEMO_MODE: ${DEMO_MODE:-false}
     restart: unless-stopped
     environment:
       API_ORIGIN: http://backend:8000

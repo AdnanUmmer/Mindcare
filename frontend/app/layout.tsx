@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 
 import { Suspense } from "react";
 
+import { DemoBanner } from "@/components/demo-banner";
 import { HeaderPlaceholder, SiteHeader } from "@/components/header";
 import { PageFrame } from "@/components/page-frame";
 import { SiteFooter } from "@/components/site-footer";
@@ -45,6 +46,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           Skip to content
         </a>
         <SessionProvider>
+          <DemoBanner />
           {/* Both read the current URL, which is only known at request time. */}
           <Suspense fallback={<HeaderPlaceholder />}>
             <SiteHeader />

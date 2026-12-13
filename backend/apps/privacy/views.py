@@ -36,6 +36,7 @@ class CorrectionInput(serializers.Serializer):
     email = serializers.CharField(max_length=254, required=False)
     phone = serializers.CharField(max_length=20, required=False)
     date_of_birth = serializers.DateField(required=False)
+    sex = serializers.CharField(max_length=16, required=False)
 
 
 def _mine(req: DataRequest) -> dict[str, Any]:

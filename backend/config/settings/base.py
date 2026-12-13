@@ -237,6 +237,8 @@ HMS_REGION = "in"
 SESSION_OPENS_BEFORE_MINUTES = 10
 SESSION_CLOSES_AFTER_MINUTES = 10
 CLINICAL_NOTE_MAX_CHARS = 20000
+# Prescriptions can be written from the session's start until this long after its end.
+PRESCRIPTION_WINDOW_HOURS = 72
 CHAT_MESSAGE_MAX_CHARS = 4000
 
 from celery.schedules import crontab  # noqa: E402

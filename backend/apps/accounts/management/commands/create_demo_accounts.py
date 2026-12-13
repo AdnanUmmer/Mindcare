@@ -93,6 +93,7 @@ class Command(BaseCommand):
                     full_name=spec["full_name"],
                     display_name=spec["display_name"],
                     date_of_birth=datetime.date(1990, 1, 1),
+                    sex="female",
                 )
                 user.email_verified_at = timezone.now()
                 user.save(update_fields=["email_verified_at"])

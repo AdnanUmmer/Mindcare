@@ -39,6 +39,8 @@ function me(partial: Partial<Me>): Me {
     mfa_enrolled: true,
     mfa_verified: true,
     email_verified: true,
+    date_of_birth: null,
+    sex: "",
     ...partial,
   };
 }
@@ -123,6 +125,7 @@ describe("RegisterForm", async () => {
     await user.type(screen.getByLabelText("Email"), "asha@example.test");
     await user.type(screen.getByLabelText("Mobile number"), "9876543210");
     await user.type(screen.getByLabelText("Date of birth"), "2012-01-01");
+    await user.selectOptions(screen.getByLabelText("Sex"), "female");
     await user.type(screen.getByLabelText("Password"), "a calm long phrase");
     await user.click(screen.getByLabelText(/terms of use/));
     await user.click(screen.getByLabelText(/privacy policy/));
@@ -136,6 +139,7 @@ describe("RegisterForm", async () => {
       email: "asha@example.test",
       phone: "9876543210",
       date_of_birth: "2012-01-01",
+      sex: "female",
       accept_terms: true,
       accept_privacy: true,
     });
@@ -170,6 +174,7 @@ describe("RegisterForm", async () => {
     );
     expect(body.practitioner_type).toBe("psychiatrist");
     expect(body).not.toHaveProperty("date_of_birth");
+    expect(body).not.toHaveProperty("sex");
     // New doctors must set up MFA before anything else.
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/mfa/setup"));
     vi.unstubAllGlobals();

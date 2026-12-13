@@ -8,7 +8,7 @@ Connect Indian clients with verified mental health professionals via pre-booked 
 ## 2. Users and logins
 Three separate logins, separate permissions:
 - Client: sign up, find doctors, book, pay, join sessions, chat, leave reviews, manage repeat-doctor preference.
-- Doctor: onboard, upload credentials, set availability, set languages, set fees, run sessions, write private notes.
+- Doctor: onboard, upload credentials, set availability, set languages, set fees, run sessions, write private notes. Psychiatrists can also write prescriptions (section 3).
 - Admin: verify doctors, manage platform settings and rates, view operations data. Cannot read clinical notes or chat content.
 
 ## 3. Scope v1
@@ -29,12 +29,17 @@ In:
   - Messages never contain the client's name, the doctor's notes, or anything about the client's condition. They say a session is booked, coming up or cancelled, with the time and a link into the app.
 - In-session video with managed SDK. Chat stored encrypted.
 - Doctor clinical notes: private to the doctor and the client's care record. Encrypted at field level.
+- Digital prescriptions (decided by Adnan, 2026-12-13), under the Telemedicine Practice Guidelines 2020:
+  - Only a psychiatrist can prescribe. Psychologists and counsellors never see the form. The backend checks every time that the doctor is this session's doctor, verified and not suspended, registered with the NMC or a state medical council with a number on file, has a current registration certificate and an uploaded signature, and that the session took place (from its start until 72 hours after its end). Admins can never read or write prescriptions.
+  - Generic names only, with dose, frequency and duration. Medicine lists: List O in any session, List A only in a video session, List B only in a follow-up with the same doctor. Schedule X and NDPS medicines are refused, using a blocked list that admins manage (seeded with common benzodiazepines, stimulants and opioids; the lawyer must confirm it). The doctor confirms each prescription.
+  - The prescription shows the doctor's name, qualification, registration and signature, the client's name, age and sex, the date, the diagnosis, the medicines and advice. It's stored encrypted like notes, can't be edited (corrections replace it and keep the original), and is downloaded as a PDF by the doctor and the client only. Never sent by email or SMS. Included in the client's data copy and erased with their account.
+- Age and sex (decided by Adnan, 2026-12-13): clients give their date of birth and sex at sign-up (sex: female, male or other), can change them in Account, and must have both before booking, because prescriptions need them. Stored encrypted; never shown to admins.
 - Reviews and ratings visible to all clients.
 - Crisis banner and helpline on every session and booking screen.
 - Admin dashboard (see section 6).
 
 Out of v1:
-- Audio-only calls. Instant booking. Prescriptions. Insurance. Group sessions. AI features. Languages beyond the list in section 4. Non-India clients.
+- Audio-only calls. Instant booking. Insurance. Pharmacy delivery or e-pharmacy links. Group sessions. AI features. Languages beyond the list in section 4. Non-India clients.
 
 ## 4. Languages
 Launch list [CONFIRM: Urdu is requested but not on Mannasukh's list of 10; suggest keeping Urdu and adding Telugu, Marathi, Bengali, Gujarati and Punjabi for parity]:
@@ -84,4 +89,5 @@ Manual in v1. Admin checks the registration number against the RCI register (psy
 - Languages list in section 4 [CONFIRM].
 - Minor consent flow: DECIDED, 18+ only in v1 (section 8).
 - Video SDK choice: DECIDED, 100ms.
+- Prescriptions: the blocked-medicine list and the List O/A/B rules need a lawyer's review before launch [CONFIRM].
 - Partnership firm's suitability for telemedicine fees: CLEARED by a CA (Adnan's confirmation, 2026-11-27). Keep the CA's written opinion on file.

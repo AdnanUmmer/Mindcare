@@ -6,10 +6,10 @@ import { useState } from "react";
 
 import { Button, Card, Checkbox, Field, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
-import { PRACTITIONER_LABELS } from "@/lib/labels";
+import { PRACTITIONER_LABELS, SEX_LABELS } from "@/lib/labels";
 import { afterLogin, safeNext } from "@/lib/routing";
 import { useSession } from "@/lib/session";
-import type { Me, PractitionerType } from "@/lib/types";
+import type { Me, PractitionerType, Sex } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
 
 type Kind = "client" | "doctor";
@@ -27,6 +27,7 @@ export function RegisterForm({ kind }: { kind: Kind }) {
     phone: "",
     password: "",
     date_of_birth: "",
+    sex: "" as Sex | "",
     practitioner_type: "psychologist" as PractitionerType,
     accept_terms: false,
     accept_privacy: false,
@@ -46,7 +47,12 @@ export function RegisterForm({ kind }: { kind: Kind }) {
     };
     const body =
       kind === "client"
-        ? { ...common, display_name: form.display_name, date_of_birth: form.date_of_birth || null }
+        ? {
+            ...common,
+            display_name: form.display_name,
+            date_of_birth: form.date_of_birth || null,
+            sex: form.sex,
+          }
         : { ...common, practitioner_type: form.practitioner_type };
     const me = await run(() => api<Me>(`/auth/register/${kind}/`, { method: "POST", body }));
     if (!me) return;
@@ -150,7 +156,7 @@ export function RegisterForm({ kind }: { kind: Kind }) {
         {kind === "client" && (
           <Field
             label="Date of birth"
-            hint="MindCare is for adults (18+) for now."
+            hint="MindCare is for adults (18+) for now. Your age appears on any prescription a psychiatrist writes for you."
             errors={fields.date_of_birth}
           >
             {(p) => (
@@ -161,6 +167,29 @@ export function RegisterForm({ kind }: { kind: Kind }) {
                 value={form.date_of_birth}
                 onChange={(e) => set("date_of_birth", e.target.value)}
               />
+            )}
+          </Field>
+        )}
+
+        {kind === "client" && (
+          <Field
+            label="Sex"
+            hint="Needed on prescriptions. Only you and your doctor see it."
+            errors={fields.sex}
+          >
+            {(p) => (
+              <select
+                {...p}
+                value={form.sex}
+                onChange={(e) => set("sex", e.target.value as Sex | "")}
+              >
+                <option value="">Choose…</option>
+                {(Object.keys(SEX_LABELS) as Sex[]).map((s) => (
+                  <option key={s} value={s}>
+                    {SEX_LABELS[s]}
+                  </option>
+                ))}
+              </select>
             )}
           </Field>
         )}

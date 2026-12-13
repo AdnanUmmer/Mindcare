@@ -106,6 +106,8 @@ class DocumentType(models.TextChoices):
     REGISTRATION_CERTIFICATE = "registration_certificate", "Registration certificate"
     GOVERNMENT_ID = "government_id", "Government ID"
     PHOTO = "photo", "Profile photo"
+    # Psychiatrists only: printed on prescriptions (decision of 2026-12-13).
+    SIGNATURE = "signature", "Signature for prescriptions"
 
 
 class DoctorDocument(models.Model):

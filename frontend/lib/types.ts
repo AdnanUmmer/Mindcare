@@ -14,7 +14,12 @@ export interface Me {
   mfa_enrolled: boolean;
   mfa_verified: boolean;
   email_verified: boolean;
+  /** Clients only: needed on prescriptions (decision of 2026-12-13). */
+  date_of_birth: string | null;
+  sex: Sex | "";
 }
+
+export type Sex = "female" | "male" | "other";
 
 export interface MfaState {
   mfa_required: boolean;
@@ -38,7 +43,8 @@ export type Gender = "female" | "male" | "non_binary";
 export type GenderPreference = Gender | "any";
 export type VerificationStatus =
   "draft" | "submitted" | "reupload_requested" | "approved" | "rejected" | "suspended";
-export type DocumentType = "degree" | "registration_certificate" | "government_id" | "photo";
+export type DocumentType =
+  "degree" | "registration_certificate" | "government_id" | "photo" | "signature";
 export type SessionType = "video" | "chat";
 
 export interface VerificationEvent {
@@ -275,5 +281,58 @@ export interface ClinicalNote {
   booking_id: string | null;
   amends: string | null;
   body: string;
+  created_at: string;
+}
+
+// --- Prescriptions (decision of 2026-12-13) ---------------------------------------------
+
+export type MedicineCategory = "O" | "A" | "B";
+
+export interface Medicine {
+  name: string;
+  strength: string;
+  dose: string;
+  frequency: string;
+  duration: string;
+  instructions: string;
+  category: MedicineCategory;
+}
+
+export interface Prescription {
+  id: string;
+  booking_id: string;
+  created_at: string;
+  supersedes: string | null;
+  superseded: boolean;
+  session_type: "video" | "chat";
+  consult_kind: "first" | "follow_up";
+  prescriber: {
+    name: string;
+    qualification: string;
+    registration_body: RegistrationBody;
+    registration_number: string;
+  };
+  patient: { name: string; age: number; sex: Sex };
+  diagnosis: string;
+  medicines: Medicine[];
+  advice: string;
+  follow_up: string;
+}
+
+export interface DoctorPrescriptions {
+  /** Only psychiatrists ever prescribe; other doctors aren't shown the form. */
+  psychiatrist: boolean;
+  eligible: boolean;
+  problems: string[];
+  session_type: "video" | "chat";
+  follow_up: boolean;
+  categories: Record<MedicineCategory, string>;
+  results: Prescription[];
+}
+
+export interface BlockedMedicine {
+  id: number;
+  name: string;
+  reason: string;
   created_at: string;
 }

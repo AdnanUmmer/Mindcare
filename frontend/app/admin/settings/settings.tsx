@@ -6,6 +6,7 @@ import { RequireRole } from "@/components/guard";
 import { Button, Card, Checkbox, Field, Loading, Notice, PageTitle } from "@/components/ui";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime } from "@/lib/format";
+import type { BlockedMedicine } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
 
 export function Settings() {
@@ -42,6 +43,7 @@ export function Settings() {
             keyField="slug"
             keyLabel="Short ID (for example anxiety)"
           />
+          <BlockedMedicines />
         </div>
       )}
     </RequireRole>
@@ -285,6 +287,111 @@ function CatalogEditor({
         <div className="flex items-end">
           <Button type="submit" busy={add.busy}>
             Add
+          </Button>
+        </div>
+        {add.error && !Object.keys(add.fields).length && (
+          <div className="sm:col-span-3">
+            <Notice tone="error">{add.error}</Notice>
+          </div>
+        )}
+      </form>
+    </Card>
+  );
+}
+
+/** Medicines that can't be prescribed by teleconsultation (decision of 2026-12-13). */
+function BlockedMedicines() {
+  const [items, setItems] = useState<BlockedMedicine[] | null>(null);
+  const [name, setName] = useState("");
+  const [reason, setReason] = useState("");
+  const [removing, setRemoving] = useState<BlockedMedicine | null>(null);
+  const add = useSubmit();
+  const remove = useSubmit();
+
+  const load = useCallback(
+    () => api<BlockedMedicine[]>("/admin/blocked-medicines/").then(setItems),
+    [],
+  );
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function onAdd(e: React.FormEvent) {
+    e.preventDefault();
+    const ok = await add.run(() =>
+      api("/admin/blocked-medicines/", { method: "POST", body: { name, reason } }),
+    );
+    if (ok !== undefined) {
+      setName("");
+      setReason("");
+      await load();
+    }
+  }
+
+  async function onRemove(item: BlockedMedicine) {
+    const ok = await remove.run(() =>
+      api(`/admin/blocked-medicines/${item.id}/`, { method: "DELETE" }),
+    );
+    setRemoving(null);
+    if (ok !== undefined) await load();
+  }
+
+  return (
+    <Card className="space-y-4">
+      <div>
+        <h2 className="text-lg font-semibold text-navy-900">
+          Medicines doctors can&apos;t prescribe
+        </h2>
+        <p className="text-sm text-navy-600">
+          Schedule X and NDPS medicines can&apos;t be prescribed by teleconsultation. A prescription
+          naming any of these (as a whole word, any case) is refused. This is a starting list: have
+          your lawyer confirm it.
+        </p>
+      </div>
+      {remove.error && <Notice tone="error">{remove.error}</Notice>}
+      {!items ? (
+        <Loading />
+      ) : (
+        <ul className="divide-y divide-line">
+          {items.map((item) => (
+            <li key={item.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+              <span className="min-w-40 flex-1">
+                <span className="font-semibold capitalize text-navy-900">{item.name}</span>
+                {item.reason && <span className="text-navy-600"> · {item.reason}</span>}
+              </span>
+              {removing?.id === item.id ? (
+                <>
+                  <Button variant="danger" busy={remove.busy} onClick={() => onRemove(item)}>
+                    Yes, allow it
+                  </Button>
+                  <Button variant="quiet" onClick={() => setRemoving(null)}>
+                    Keep blocked
+                  </Button>
+                </>
+              ) : (
+                <Button variant="quiet" onClick={() => setRemoving(item)}>
+                  Unblock
+                  <span className="sr-only"> {item.name}</span>
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        onSubmit={onAdd}
+        className="grid gap-4 rounded-xl bg-offwhite p-4 sm:grid-cols-3"
+        noValidate
+      >
+        <Field label="Generic name" errors={add.fields.name}>
+          {(p) => <input {...p} value={name} onChange={(e) => setName(e.target.value)} />}
+        </Field>
+        <Field label="Reason (optional)" errors={add.fields.reason}>
+          {(p) => <input {...p} value={reason} onChange={(e) => setReason(e.target.value)} />}
+        </Field>
+        <div className="flex items-end">
+          <Button type="submit" busy={add.busy} disabled={!name.trim()}>
+            Block
           </Button>
         </div>
         {add.error && !Object.keys(add.fields).length && (

@@ -15,14 +15,19 @@ export function Documents({
   practitionerType,
   documents,
   editable,
+  signatureEditable,
   onChange,
 }: {
   practitionerType: PractitionerType;
   documents: DoctorDocument[];
   editable: boolean;
+  /** Psychiatrists can add or replace their signature after approval too. */
+  signatureEditable: boolean;
   onChange: () => Promise<void>;
 }) {
   const types = requiredDocuments(practitionerType);
+  const current = (type: DocumentType) =>
+    documents.find((d) => d.doc_type === type && d.is_current);
   return (
     <Card className="space-y-5">
       <div>
@@ -37,11 +42,22 @@ export function Documents({
           <DocumentRow
             key={type}
             type={type}
-            current={documents.find((d) => d.doc_type === type && d.is_current)}
+            current={current(type)}
             editable={editable}
+            removable={editable}
             onChange={onChange}
           />
         ))}
+        {practitionerType === "psychiatrist" && (
+          <DocumentRow
+            type="signature"
+            hint="A clear photo or scan of your signature on white paper (JPG or PNG). It's printed on the prescriptions you write. You need it to prescribe."
+            current={current("signature")}
+            editable={signatureEditable}
+            removable={editable}
+            onChange={onChange}
+          />
+        )}
       </ul>
     </Card>
   );
@@ -51,17 +67,24 @@ function DocumentRow({
   type,
   current,
   editable,
+  removable,
+  hint,
   onChange,
 }: {
   type: DocumentType;
   current: DoctorDocument | undefined;
   editable: boolean;
+  removable: boolean;
+  hint?: string;
   onChange: () => Promise<void>;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const { busy, error, fields, run, setError } = useSubmit();
   const [confirming, setConfirming] = useState(false);
-  const accept = type === "photo" ? "image/png,image/jpeg" : "application/pdf,image/png,image/jpeg";
+  const accept =
+    type === "photo" || type === "signature"
+      ? "image/png,image/jpeg"
+      : "application/pdf,image/png,image/jpeg";
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
@@ -94,6 +117,7 @@ function DocumentRow({
             ? `Uploaded ${formatDate(current.uploaded_at)} · ${fileSize(current.size_bytes)}`
             : "Not uploaded yet"}
         </p>
+        {hint && <p className="mt-1 text-sm text-navy-600">{hint}</p>}
         {(error || fields.file) && (
           <p className="mt-1 text-sm text-error-700">{fields.file?.join(" ") ?? error}</p>
         )}
@@ -114,6 +138,7 @@ function DocumentRow({
             <span className="sr-only"> {DOCUMENT_LABELS[type]}</span>
           </Button>
           {current &&
+            removable &&
             (confirming ? (
               <>
                 <Button variant="danger" onClick={remove} busy={busy}>

@@ -12,6 +12,7 @@ Rules:
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from django.conf import settings
 from django.contrib.auth import update_session_auth_hash
@@ -35,8 +36,8 @@ from rest_framework.views import APIView
 from apps.audit.services import audit
 from core.permissions import IsClient, IsVerified
 
-from .models import User
-from .serializers import MeSerializer
+from .models import Sex, User
+from .serializers import MeSerializer, validate_adult_dob
 
 logger = logging.getLogger(__name__)
 
@@ -269,6 +270,12 @@ class ChangePasswordView(APIView):
 class _AccountSerializer(serializers.Serializer):
     full_name = serializers.CharField(max_length=150, required=False)
     display_name = serializers.CharField(max_length=60, required=False, allow_blank=True)
+    # Age and sex go on prescriptions; only the client themself sees or changes them.
+    date_of_birth = serializers.DateField(required=False)
+    sex = serializers.ChoiceField(choices=Sex.choices, required=False)
+
+    def validate_date_of_birth(self, value: Any) -> Any:
+        return validate_adult_dob(value)
 
     def validate_full_name(self, value: str) -> str:
         if not value.strip():

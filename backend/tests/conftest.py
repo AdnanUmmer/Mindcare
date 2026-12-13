@@ -49,6 +49,7 @@ def make_user(db: Any) -> Callable[..., User]:
             full_name=extra.pop("full_name", f"Test Person {n}"),
             display_name=extra.pop("display_name", ""),
             date_of_birth=extra.pop("date_of_birth", datetime.date(1990, 1, 1)),
+            sex=extra.pop("sex", "female"),
         )
         if role == Role.DOCTOR:
             DoctorProfile.objects.create(

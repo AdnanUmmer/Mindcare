@@ -16,7 +16,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
 from django.http import HttpRequest
 
-from apps.accounts.models import User
+from apps.accounts.models import Sex, User
 from apps.audit.services import audit
 from apps.catalog.models import CancellationRule, PlatformSettings
 from apps.doctors.models import DoctorProfile, VerificationStatus
@@ -104,6 +104,12 @@ def create_booking(
     start_at: datetime.datetime,
     request: HttpRequest | None = None,
 ) -> tuple[Booking, Any]:
+    if not client.date_of_birth or client.sex not in Sex.values:
+        # Prescriptions must show age and sex (decision of 2026-12-13).
+        raise BookingError(
+            "Please add your date of birth and sex in Account before booking. Your doctor "
+            "needs them if they write you a prescription."
+        )
     doctor = bookable_doctor(doctor_id)
     if not doctor.razorpay_account_id:
         raise BookingError("This doctor isn't taking bookings yet.")

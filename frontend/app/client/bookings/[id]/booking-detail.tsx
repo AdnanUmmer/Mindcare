@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useCallback, useState } from "react";
 
 import { CrisisBanner } from "@/components/crisis";
+import { ClientPrescriptions } from "@/components/prescriptions";
 import { RequireRole } from "@/components/guard";
 import { ReviewForm } from "@/components/review-form";
 import { Button, ButtonLink, Card, Loading, Notice, PageTitle, StatusPill } from "@/components/ui";
@@ -79,6 +80,9 @@ function BookingDetailInner() {
           </div>
         )}
       </Card>
+      {(booking.status === "confirmed" || booking.status === "completed") && (
+        <ClientPrescriptions bookingId={booking.id} />
+      )}
       <ReviewForm
         bookingId={booking.id}
         existing={booking.review}

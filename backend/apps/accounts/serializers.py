@@ -10,7 +10,7 @@ from rest_framework import serializers
 from apps.doctors.models import PractitionerType
 from core.crypto import email_index, normalise_email, normalise_phone, phone_index
 
-from .models import User
+from .models import Sex, User
 
 MINIMUM_AGE = 18
 # The policy versions the user is agreeing to. Bump when the documents change.
@@ -67,22 +67,32 @@ class _RegisterBase(serializers.Serializer):
         return attrs
 
 
+def age_on(born: datetime.date, day: datetime.date) -> int:
+    return day.year - born.year - ((day.month, day.day) < (born.month, born.day))
+
+
+def validate_adult_dob(value: datetime.date) -> datetime.date:
+    """Clients must be 18+ (PRD §8). Shared by sign-up and the Account page."""
+    age = age_on(value, timezone.localdate())
+    if age < 0 or age > 120:
+        raise serializers.ValidationError("Enter a valid date of birth.")
+    if age < MINIMUM_AGE:
+        # PRD §8: minors need guardian consent. That flow isn't built yet.
+        raise serializers.ValidationError(
+            "MindCare is for adults (18+) for now. If you're under 18 and need to talk to "
+            "someone, please call Tele-MANAS on 14416."
+        )
+    return value
+
+
 class ClientRegisterSerializer(_RegisterBase):
     display_name = serializers.CharField(max_length=60, required=False, allow_blank=True)
     date_of_birth = serializers.DateField()
+    # Age and sex appear on prescriptions (decision of 2026-12-13).
+    sex = serializers.ChoiceField(choices=Sex.choices)
 
     def validate_date_of_birth(self, value: datetime.date) -> datetime.date:
-        today = timezone.localdate()
-        age = today.year - value.year - ((today.month, today.day) < (value.month, value.day))
-        if age < 0 or age > 120:
-            raise serializers.ValidationError("Enter a valid date of birth.")
-        if age < MINIMUM_AGE:
-            # PRD §8: minors need guardian consent. That flow isn't built yet.
-            raise serializers.ValidationError(
-                "MindCare is for adults (18+) for now. If you're under 18 and need to talk to "
-                "someone, please call Tele-MANAS on 14416."
-            )
-        return value
+        return validate_adult_dob(value)
 
 
 class DoctorRegisterSerializer(_RegisterBase):
@@ -117,6 +127,8 @@ class MeSerializer(serializers.ModelSerializer):
             "mfa_enrolled",
             "mfa_verified",
             "email_verified",
+            "date_of_birth",
+            "sex",
         ]
         read_only_fields = fields
 

@@ -79,6 +79,7 @@ function OnboardingInner() {
         practitionerType={profile.practitioner_type}
         documents={documents}
         editable={fullyEditable}
+        signatureEditable={fullyEditable || status === "approved"}
         onChange={load}
       />
       {fullyEditable && <SubmitCard onSubmitted={setProfile} />}

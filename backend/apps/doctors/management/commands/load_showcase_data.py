@@ -249,6 +249,7 @@ class Command(BaseCommand):
                     role=Role.CLIENT,
                     full_name=f"Sample Reviewer {i}",
                     date_of_birth=datetime.date(1990, 1, 1),
+                    sex="other",
                 )
                 for i in range(12)
             ]

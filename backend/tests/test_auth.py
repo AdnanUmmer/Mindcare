@@ -27,6 +27,7 @@ def client_payload(**overrides: Any) -> dict[str, Any]:
         "full_name": "Asha Rao",
         "display_name": "Asha",
         "date_of_birth": "1995-05-17",
+        "sex": "female",
         "accept_terms": True,
         "accept_privacy": True,
     }

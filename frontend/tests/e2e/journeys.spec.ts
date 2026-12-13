@@ -202,6 +202,7 @@ test("a client finds the doctor by language and sees open times", async ({ page 
   await page.getByLabel("Email").fill(CLIENT.email);
   await page.getByLabel("Mobile number").fill(CLIENT.phone);
   await page.getByLabel("Date of birth").fill("1995-05-05");
+  await page.getByLabel("Sex").selectOption("female");
   await page.getByLabel("Password").fill(CLIENT.password);
   await page.getByLabel(/terms of use/).check();
   await page.getByLabel(/privacy policy/).check();
@@ -268,6 +269,7 @@ test("a visitor browses, picks a time, signs up and lands back on that time", as
   await page.getByLabel("Email").fill("ravi@e2e.test");
   await page.getByLabel("Mobile number").fill("9000000004");
   await page.getByLabel("Date of birth").fill("1992-02-02");
+  await page.getByLabel("Sex").selectOption("female");
   await page.getByLabel("Password").fill("e2e visitor password");
   await page.getByLabel(/terms of use/).check();
   await page.getByLabel(/privacy policy/).check();
@@ -327,6 +329,12 @@ test("legal and contact pages are reachable, and a client manages their account"
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByLabel("Name your doctor sees")).toHaveValue(CLIENT.name);
   await expect(page.getByText("Not confirmed")).toBeVisible();
+
+  // Age and sex are needed on prescriptions and can be changed here.
+  await page.getByLabel("Sex").selectOption("other");
+  await page.getByRole("button", { name: "Save age and sex" }).click();
+  await page.reload();
+  await expect(page.getByLabel("Sex")).toHaveValue("other");
 
   await page.getByLabel("Current password").fill("not my password");
   await page.getByLabel("New password", { exact: true }).fill("a brand new passphrase");

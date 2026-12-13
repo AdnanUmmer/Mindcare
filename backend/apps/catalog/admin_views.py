@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from django.db import transaction
@@ -16,7 +17,7 @@ from rest_framework.views import APIView
 from apps.audit.services import audit
 from core.permissions import IsAdmin
 
-from .models import CancellationRule, Language, PlatformSettings, Specialty
+from .models import BlockedMedicine, CancellationRule, Language, PlatformSettings, Specialty
 
 BPS = {"min_value": 0, "max_value": 10000, "required": False}
 NON_NEGATIVE = {"min_value": 0, "required": False}
@@ -229,3 +230,40 @@ class SpecialtyListView(_CatalogListView):
 class SpecialtyDetailView(_CatalogDetailView):
     model, serializer_class, key = Specialty, AdminSpecialtySerializer, "slug"
     action_prefix = "catalog.specialty"
+
+
+# --- Blocked medicines (prescriptions, decision of 2026-12-13) ------------------------
+
+
+class AdminBlockedMedicineSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = BlockedMedicine
+        fields = ["id", "name", "reason", "created_at"]
+        read_only_fields = ["id", "created_at"]
+
+    def validate_name(self, value: str) -> str:
+        value = value.strip().lower()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9 \-]{1,79}", value):
+            raise serializers.ValidationError("Use the generic name, letters and numbers only.")
+        if BlockedMedicine.objects.filter(name=value).exists():
+            raise serializers.ValidationError("That medicine is already blocked.")
+        return value
+
+
+class BlockedMedicineListView(_CatalogListView):
+    model, serializer_class = BlockedMedicine, AdminBlockedMedicineSerializer
+    action_prefix = "catalog.blocked_medicine"
+
+
+class BlockedMedicineDetailView(APIView):
+    """Unblocking is allowed (lists change), and audited."""
+
+    permission_classes = [IsAdmin]
+
+    def delete(self, request: Request, key: str) -> Response:
+        obj = BlockedMedicine.objects.filter(pk=key).first()
+        if obj is None:
+            raise Http404
+        audit("catalog.blocked_medicine.delete", request=request, target=obj)
+        obj.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

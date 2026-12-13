@@ -1,6 +1,7 @@
 import type {
   BookingStatus,
   DocumentType,
+  Sex,
   GenderPreference,
   PractitionerType,
   RegistrationBody,
@@ -41,6 +42,13 @@ export const DOCUMENT_LABELS: Record<DocumentType, string> = {
   registration_certificate: "Registration certificate",
   government_id: "Government ID",
   photo: "Profile photo",
+  signature: "Signature for prescriptions",
+};
+
+export const SEX_LABELS: Record<Sex, string> = {
+  female: "Female",
+  male: "Male",
+  other: "Other",
 };
 
 /** Mirrors required_documents() in backend/apps/doctors/services.py. */

@@ -20,7 +20,7 @@ from django.conf import settings
 from django.db import transaction
 from django.http import HttpRequest
 
-from apps.accounts.models import User
+from apps.accounts.models import Sex, User
 from apps.audit.services import audit
 from apps.bookings.models import Booking, BookingStatus
 from apps.clinical import services as clinical
@@ -93,6 +93,7 @@ def _account(user: User) -> dict[str, Any]:
         "email": user.email,
         "phone": user.phone,
         "date_of_birth": _iso(user.date_of_birth),
+        "sex": user.sex,
         "created_at": _iso(user.created_at),
     }
 
@@ -230,7 +231,7 @@ def purge_expired_exports() -> int:
 # --- Correction (admin) ---------------------------------------------------------------
 
 
-CORRECTABLE = ("full_name", "email", "phone", "date_of_birth")
+CORRECTABLE = ("full_name", "email", "phone", "date_of_birth", "sex")
 
 
 def apply_correction(
@@ -265,6 +266,10 @@ def apply_correction(
             user.full_name = str(changes["full_name"]).strip()[:150]
         if "date_of_birth" in changes:
             user.date_of_birth = changes["date_of_birth"]
+        if "sex" in changes:
+            if changes["sex"] not in Sex.values:
+                raise RequestError("Choose female, male or other.")
+            user.sex = changes["sex"]
         user.save()
         _close(
             req, admin=admin, status=DataRequest.Status.COMPLETED, note="Your details were updated."
@@ -334,6 +339,7 @@ def erase(req: DataRequest, *, request: HttpRequest | None = None) -> None:
         user.email_bidx = f"deleted:{tombstone}"
         user.phone_bidx = f"deleted:{tombstone}"
         user.date_of_birth = None
+        user.sex = ""
         user.set_unusable_password()
         user.is_active = False
         user.deleted_at = _now()

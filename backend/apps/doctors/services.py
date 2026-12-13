@@ -146,14 +146,22 @@ def store_document(
     *,
     request: HttpRequest | None = None,
 ) -> DoctorDocument:
-    if profile.verification_status not in FULLY_EDITABLE:
+    if doc_type == DocumentType.SIGNATURE:
+        # Not a credential, so it can be added or replaced after approval too; but only a
+        # psychiatrist ever prescribes (decision of 2026-12-13).
+        if profile.practitioner_type != PractitionerType.PSYCHIATRIST:
+            raise UploadError("Only psychiatrists add a signature for prescriptions.")
+        if profile.verification_status not in FULLY_EDITABLE | PRACTICE_EDITABLE:
+            raise TransitionError("Your signature can't be changed while the profile is in review.")
+    elif profile.verification_status not in FULLY_EDITABLE:
         raise TransitionError("Documents can't be changed while the profile is in review.")
     if len(content) > settings.DOCUMENT_MAX_BYTES:
         raise UploadError(f"Files must be under {settings.DOCUMENT_MAX_BYTES // (1024 * 1024)} MB.")
     content_type = storage.sniff_content_type(content)
-    allowed = IMAGE_TYPES if doc_type == DocumentType.PHOTO else DOCUMENT_TYPES
+    image_only = doc_type in (DocumentType.PHOTO, DocumentType.SIGNATURE)
+    allowed = IMAGE_TYPES if image_only else DOCUMENT_TYPES
     if content_type not in allowed:
-        kinds = "a JPEG or PNG image" if doc_type == DocumentType.PHOTO else "a PDF, JPEG or PNG"
+        kinds = "a JPEG or PNG image" if image_only else "a PDF, JPEG or PNG"
         raise UploadError(f"Please upload {kinds}.")
 
     with transaction.atomic():

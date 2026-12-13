@@ -7,7 +7,8 @@ import { RequireRole } from "@/components/guard";
 import { Button, Card, Field, Notice, PageTitle, StatusPill } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useSession } from "@/lib/session";
-import type { Me } from "@/lib/types";
+import { SEX_LABELS } from "@/lib/labels";
+import type { Me, Sex } from "@/lib/types";
 import { useSubmit } from "@/lib/use-submit";
 
 export function Account() {
@@ -21,6 +22,7 @@ function Inner({ me }: { me: Me }) {
     <div className="space-y-6">
       <PageTitle title="Account" intro="Your sign-in details, password and security." />
       {me.role === "client" ? <NameCard me={me} /> : <ReadOnlyName me={me} />}
+      {me.role === "client" && <AboutYouCard me={me} />}
       <EmailCard me={me} />
       <PasswordCard />
       <SecurityCard me={me} />
@@ -78,6 +80,74 @@ function NameCard({ me }: { me: Me }) {
         </Field>
         <Button type="submit" busy={busy}>
           Save
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+function AboutYouCard({ me }: { me: Me }) {
+  const { refresh } = useSession();
+  const [form, setForm] = useState({ date_of_birth: me.date_of_birth ?? "", sex: me.sex });
+  const [saved, setSaved] = useState(false);
+  const { busy, error, fields, run } = useSubmit();
+  const missing = !me.date_of_birth || !me.sex;
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setSaved(false);
+    const body = { date_of_birth: form.date_of_birth || null, sex: form.sex };
+    const updated = await run(() => api<Me>("/auth/account/", { method: "PATCH", body }));
+    if (updated) {
+      setSaved(true);
+      await refresh();
+    }
+  }
+
+  return (
+    <Card>
+      <form onSubmit={save} className="space-y-4" noValidate>
+        <div>
+          <h2 className="text-lg font-semibold text-navy-900">Age and sex</h2>
+          <p className="text-sm text-navy-600">
+            A prescription must show your age and sex, so we need these before you book. Only you
+            and your doctors see them.
+          </p>
+        </div>
+        {missing && !saved && (
+          <Notice tone="warn">Please add these so you can book a session.</Notice>
+        )}
+        {error && <Notice tone="error">{error}</Notice>}
+        {saved && <Notice tone="success">Saved.</Notice>}
+        <Field label="Date of birth" errors={fields.date_of_birth}>
+          {(p) => (
+            <input
+              {...p}
+              type="date"
+              autoComplete="bday"
+              value={form.date_of_birth}
+              onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })}
+            />
+          )}
+        </Field>
+        <Field label="Sex" errors={fields.sex}>
+          {(p) => (
+            <select
+              {...p}
+              value={form.sex}
+              onChange={(e) => setForm({ ...form, sex: e.target.value as Sex | "" })}
+            >
+              <option value="">Choose…</option>
+              {(Object.keys(SEX_LABELS) as Sex[]).map((s) => (
+                <option key={s} value={s}>
+                  {SEX_LABELS[s]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+        <Button type="submit" busy={busy}>
+          Save age and sex
         </Button>
       </form>
     </Card>

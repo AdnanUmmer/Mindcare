@@ -8,6 +8,7 @@ import { ChatPanel } from "@/components/chat-panel";
 import { CrisisBanner } from "@/components/crisis";
 import { RequireRole } from "@/components/guard";
 import { NotesPanel } from "@/components/notes-panel";
+import { ClientPrescriptions, DoctorPrescriptions } from "@/components/prescriptions";
 import { Button, Card, Loading, Notice, PageTitle } from "@/components/ui";
 import { VideoRoom } from "@/components/video-room";
 import { api } from "@/lib/api";
@@ -116,6 +117,11 @@ function Inner() {
         />
       )}
 
+      {isDoctor ? (
+        <DoctorPrescriptions bookingId={summary.booking_id} />
+      ) : (
+        <ClientPrescriptions bookingId={summary.booking_id} />
+      )}
       {isDoctor && <NotesPanel bookingId={summary.booking_id} />}
     </div>
   );

@@ -268,5 +268,13 @@ def export_for_client(user: Any) -> dict[str, list[dict[str, Any]]]:
                     "created_at": m.created_at.isoformat(),
                 }
             )
-    audit("clinical.export", actor=user, target=user, metadata={"count": len(notes) + len(chat)})
-    return {"clinical_notes": notes, "chat_messages": chat}
+    from .prescriptions import export_for_client as prescriptions_for
+
+    issued = prescriptions_for(user)
+    audit(
+        "clinical.export",
+        actor=user,
+        target=user,
+        metadata={"count": len(notes) + len(chat) + len(issued)},
+    )
+    return {"clinical_notes": notes, "chat_messages": chat, "prescriptions": issued}

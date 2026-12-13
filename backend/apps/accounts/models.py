@@ -27,6 +27,14 @@ class Role(models.TextChoices):
 MFA_MANDATORY_ROLES = frozenset({Role.DOCTOR, Role.ADMIN})
 
 
+class Sex(models.TextChoices):
+    """Sex as recorded on prescriptions (Telemedicine Practice Guidelines). Clients only."""
+
+    FEMALE = "female", "Female"
+    MALE = "male", "Male"
+    OTHER = "other", "Other"
+
+
 class UserManager(BaseUserManager["User"]):
     def create_user(
         self,
@@ -38,10 +46,13 @@ class UserManager(BaseUserManager["User"]):
         full_name: str,
         display_name: str = "",
         date_of_birth: datetime.date | None = None,
+        sex: str = "",
     ) -> User:
         if role not in Role.values:
             raise ValueError("invalid role")
-        user = self.model(role=role, full_name=full_name.strip(), date_of_birth=date_of_birth)
+        user = self.model(
+            role=role, full_name=full_name.strip(), date_of_birth=date_of_birth, sex=sex
+        )
         user.display_name = (display_name or full_name).strip()
         user.set_email(email)
         user.set_phone(phone)
@@ -74,6 +85,8 @@ class User(AbstractBaseUser):
     full_name = EncryptedTextField()
     display_name = EncryptedTextField(blank=True)
     date_of_birth = EncryptedDateField(null=True, blank=True)
+    # Needed on prescriptions with age (decision of 2026-12-13). One of Sex; encrypted.
+    sex = EncryptedTextField(blank=True)
 
     is_active = models.BooleanField(default=True)
     email_verified_at = models.DateTimeField(null=True, blank=True)

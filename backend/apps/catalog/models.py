@@ -128,3 +128,23 @@ class CancellationRule(models.Model):
         if found is None:
             raise RuntimeError("No cancellation rule configured")
         return found
+
+
+class BlockedMedicine(models.Model):
+    """Medicines that may never be prescribed in a teleconsultation (Telemedicine Practice
+    Guidelines 2020: Schedule X and NDPS-listed drugs). Matched against the generic name a
+    psychiatrist types. Admin-editable; the starting list must be confirmed by a lawyer."""
+
+    name = models.CharField(max_length=80, unique=True)  # lowercase generic name
+    reason = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args: object, **kwargs: object) -> None:
+        self.name = self.name.strip().lower()
+        super().save(*args, **kwargs)  # type: ignore[arg-type]

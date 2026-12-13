@@ -76,6 +76,7 @@ class _RegisterView(APIView):
                 full_name=data["full_name"],
                 display_name=data.get("display_name", ""),
                 date_of_birth=data.get("date_of_birth"),
+                sex=data.get("sex", ""),
             )
             ConsentRecord.objects.bulk_create(
                 [

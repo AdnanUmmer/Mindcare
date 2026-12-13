@@ -15,6 +15,8 @@ function me(role: Role, mfa: Partial<Me> = {}): Me {
     mfa_enrolled: true,
     mfa_verified: true,
     email_verified: true,
+    date_of_birth: null,
+    sex: "",
     ...mfa,
   };
 }

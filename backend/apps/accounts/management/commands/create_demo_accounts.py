@@ -9,6 +9,10 @@ The demo doctor is a psychiatrist with a sample registration and signature, so t
 can show prescriptions too. With MINDCARE_DEMO_PAYMENTS=true it takes demo bookings.
 The doctor and admin set up their authenticator app on first sign-in, as real users do.
 Re-running keeps existing accounts (and brings them up to date).
+
+With MINDCARE_DEMO_PAYMENTS=true the demo client and doctor also get a short history
+together (past sessions with a note and a review, and upcoming sessions), so every
+dashboard has something to show. It's added once; nothing real is in it.
 """
 
 from __future__ import annotations
@@ -28,6 +32,7 @@ from apps.audit.services import audit
 from apps.catalog.models import Language, Specialty
 from apps.doctors.models import DoctorProfile, VerificationStatus
 from apps.scheduling.models import AvailabilityRule
+from apps.scheduling.services import IST
 
 _SAMPLE_PDF = b"%PDF-1.4\n% MindCare demo registration certificate (not real)\n%%EOF\n"
 
@@ -151,6 +156,9 @@ class Command(BaseCommand):
                 audit("account.demo_create", target=user, metadata={"role": spec["role"]})
                 created.append((spec["role"], email, password))
 
+        if settings.MINDCARE_DEMO_PAYMENTS:
+            self._history(domain)
+
         if created:
             self.stdout.write(self.style.WARNING("\nDemo accounts (shown once, save them now):"))
             for role, email, password in created:
@@ -159,6 +167,114 @@ class Command(BaseCommand):
                 "\nThe doctor and admin set up an authenticator app on first sign-in.\n"
                 "Delete these accounts before launch (see docs/DEPLOY.md)."
             )
+
+    def _history(self, domain: str) -> None:
+        """Past and upcoming sessions between the demo client and doctor, paid in demo
+        money. Added once: skipped when the two already have a booking together."""
+        from apps.bookings.models import Booking, BookingStatus
+        from apps.catalog.models import CancellationRule, PlatformSettings
+        from apps.clinical import services as clinical
+        from apps.payments.demo_gateway import demo_payment_id
+        from apps.payments.models import Payment, PaymentStatus, RouteTransfer
+        from apps.payments.services import doctor_share
+        from apps.payouts.services import build_statements, last_completed_week
+        from apps.reviews.models import Review
+
+        client = User.objects.get_by_identifier(f"demo.client@{domain}")
+        doctor_user = User.objects.get_by_identifier(f"demo.doctor@{domain}")
+        profile = DoctorProfile.objects.filter(user=doctor_user).first() if doctor_user else None
+        if client is None or profile is None:
+            return
+        if Booking.objects.filter(client=client, doctor=profile).exists():
+            return
+        platform, rule = PlatformSettings.current(), CancellationRule.current()
+        today = timezone.now().astimezone(IST).date()
+
+        def at(day: datetime.date, hour: int) -> datetime.datetime:
+            return datetime.datetime.combine(day, datetime.time(hour), tzinfo=IST)
+
+        def free(start: datetime.datetime) -> bool:
+            end = start + datetime.timedelta(minutes=50)
+            return not Booking.objects.filter(
+                doctor=profile,
+                status__in=[BookingStatus.CONFIRMED, BookingStatus.PENDING_PAYMENT],
+                start_at__lt=end,
+                end_at__gt=start,
+            ).exists()
+
+        def session(start: datetime.datetime, kind: str, done: bool) -> Booking:
+            fee = profile.fee_video_paise if kind == "video" else profile.fee_chat_paise
+            end = start + datetime.timedelta(minutes=50)
+            booking = Booking.objects.create(
+                client=client,
+                doctor=profile,
+                session_type=kind,
+                start_at=start,
+                end_at=end,
+                status=BookingStatus.COMPLETED if done else BookingStatus.CONFIRMED,
+                fee_paise=fee,
+                commission_bps=platform.commission_bps,
+                charge_paise=fee if done else None,
+                settled_at=end if done else None,
+                platform_settings=platform,
+                cancellation_rule=rule,
+            )
+            order = f"order_demo{secrets.token_hex(8)}"
+            payment = Payment.objects.create(
+                booking=booking,
+                razorpay_order_id=order,
+                razorpay_payment_id=demo_payment_id(order),
+                amount_paise=fee,
+                status=PaymentStatus.CAPTURED,
+                captured_at=start - datetime.timedelta(days=2),
+            )
+            RouteTransfer.objects.create(
+                payment=payment,
+                doctor=profile,
+                account_id=profile.razorpay_account_id or "acc_DEMODOCTOR01",
+                razorpay_transfer_id=f"trf_demo{secrets.token_hex(8)}",
+                amount_paise=doctor_share(fee, platform.commission_bps),
+                on_hold=not done,
+                released_at=end if done else None,
+            )
+            return booking
+
+        with transaction.atomic():
+            past = []
+            for days_ago, kind in ((22, "video"), (15, "chat"), (8, "video")):
+                day = today - datetime.timedelta(days=days_ago)
+                if day.weekday() == 6:  # the demo doctor doesn't work Sundays
+                    day -= datetime.timedelta(days=1)
+                past.append(session(at(day, 11), kind, done=True))
+            clinical.add_note(
+                doctor_user,
+                past[-1],
+                "Demo note (sample text, not a real client). Discussed sleep routine and "
+                "work stress. Plan: keep a sleep diary for two weeks; review next session.",
+            )
+            review = Review.objects.create(
+                booking=past[-1],
+                client=client,
+                doctor=profile,
+                rating=5,
+                text="Very easy to talk to, and the plan we made is already helping.",
+            )
+            Review.objects.filter(pk=review.pk).update(created_at=past[-1].end_at)
+
+            upcoming = 0
+            day = today + datetime.timedelta(days=1)
+            for hour, kind in ((11, "video"), (16, "chat")):
+                while day.weekday() == 6 or not free(at(day, hour)):
+                    day += datetime.timedelta(days=1)
+                session(at(day, hour), kind, done=False)
+                upcoming += 1
+                day += datetime.timedelta(days=2)
+            audit("account.demo_history", target=client, metadata={"count": 3 + upcoming})
+        build_statements(last_completed_week())
+        self.stdout.write(
+            "Demo client and doctor: 3 past sessions (with a note and a review) and "
+            f"{upcoming} upcoming sessions added."
+        )
 
     def _remove(self, domain: str) -> None:
         """Bookings keep their history, so accounts are switched off, not deleted."""

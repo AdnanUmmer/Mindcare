@@ -113,3 +113,47 @@ def test_reset_passwords_and_upgrade_existing_accounts(settings: Any) -> None:
         assert user.check_password(line.split()[-1])
     client.refresh_from_db()
     assert client.sex == "female"
+
+
+def test_demo_history_fills_every_dashboard_once(settings: Any) -> None:
+    from apps.bookings.models import Booking, BookingStatus
+    from apps.clinical.models import ClinicalNote
+    from apps.payments.models import RouteTransfer
+
+    settings.MINDCARE_ALLOW_DEMO_ACCOUNTS = True
+    settings.MINDCARE_DEMO_PAYMENTS = True
+    assert "3 past sessions" in run()
+    users = {u.role: u for u in User.objects.all()}
+    statuses = sorted(Booking.objects.values_list("status", flat=True))
+    assert statuses.count(BookingStatus.COMPLETED) == 3
+    assert statuses.count(BookingStatus.CONFIRMED) == 2
+    assert ClinicalNote.objects.count() == 1
+    assert RouteTransfer.objects.filter(on_hold=True).count() == 2
+
+    api = APIClient()
+    api.force_authenticate(users[Role.CLIENT])
+    mine = api.get("/api/v1/client/bookings/").json()
+    assert len(mine) == 5 and any(b["review"] for b in mine)
+
+    from django_otp.plugins.otp_totp.models import TOTPDevice
+
+    from .conftest import login
+
+    TOTPDevice.objects.create(user=users[Role.DOCTOR], name="demo", confirmed=True)
+    api = login(APIClient(), users[Role.DOCTOR])
+    assert len(api.get("/api/v1/doctor/bookings/").json()) == 5
+    assert api.get("/api/v1/doctor/payouts/").json()["on_hold_paise"] > 0
+    assert len(api.get("/api/v1/doctor/reviews/").json()) == 1
+
+    # Running again (e.g. to reset passwords) adds nothing more.
+    assert "past sessions" not in run(reset_passwords=True)
+    assert Booking.objects.count() == 5
+
+
+def test_no_demo_history_without_demo_payments(settings: Any) -> None:
+    from apps.bookings.models import Booking
+
+    settings.MINDCARE_ALLOW_DEMO_ACCOUNTS = True
+    settings.MINDCARE_DEMO_PAYMENTS = False
+    run(razorpay_account="acc_TEST0000000001")
+    assert not Booking.objects.exists()

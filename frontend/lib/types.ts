@@ -193,6 +193,8 @@ export interface Checkout {
   order_id: string;
   amount: number;
   currency: string;
+  /** Demo sites (MINDCARE_DEMO_PAYMENTS): no Razorpay, no money moves. */
+  demo?: boolean;
 }
 
 export interface DoctorBooking {

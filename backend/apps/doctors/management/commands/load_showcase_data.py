@@ -218,8 +218,9 @@ class Command(BaseCommand):
             return
         if User.objects.get_by_identifier(_email("sample.doctor1")):
             self.stdout.write("Sample data is already loaded. Use --remove first to reload.")
-            return
-        self._load(photos=not opts["no_photos"])
+        else:
+            self._load(photos=not opts["no_photos"])
+        self._open_bookings()
 
     # --- Loading ---------------------------------------------------------------------
 
@@ -336,9 +337,31 @@ class Command(BaseCommand):
                 "with DEMO_MODE=true. Remove with --remove before real launch."
             )
         )
+
+    def _open_bookings(self) -> None:
+        """With demo payments on, sample doctors take (pretend-paid) bookings. Without it
+        they only show their times: they must never receive real money."""
+        doctors = [
+            p
+            for n in range(len(DOCTORS))
+            if (u := User.objects.get_by_identifier(_email(f"sample.doctor{n + 1}"))) is not None
+            and (p := DoctorProfile.objects.filter(user=u).first()) is not None
+        ]
+        if not settings.MINDCARE_DEMO_PAYMENTS:
+            self.stdout.write(
+                "Sample doctors show their times but don't take bookings. Set "
+                "MINDCARE_DEMO_PAYMENTS=true (demo sites only) and run this again to let "
+                "visitors book them with pretend payments."
+            )
+            return
+        for n, profile in enumerate(doctors):
+            if not profile.razorpay_account_id:
+                profile.razorpay_account_id = f"acc_SAMPLE{n + 1:06d}"
+                profile.save(update_fields=["razorpay_account_id"])
         self.stdout.write(
-            "Sample doctors have no Razorpay linked account, so they show times but don't "
-            "take bookings. Add a test linked account in Admin to try paying."
+            self.style.SUCCESS(
+                f"{len(doctors)} sample doctors take demo bookings (no money moves)."
+            )
         )
 
     # --- Removing --------------------------------------------------------------------

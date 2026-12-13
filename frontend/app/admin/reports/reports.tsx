@@ -49,7 +49,11 @@ export function Reports() {
 
 function Inner() {
   const today = istDateKey(new Date());
-  const [range, setRange] = useState({ from: `${today.slice(0, 7)}-01`, to: today });
+  // The last 30 days, so a quiet start to the month doesn't open on a page of zeros.
+  const monthAgo = new Date(Date.parse(`${today}T00:00:00Z`) - 29 * 86400000)
+    .toISOString()
+    .slice(0, 10);
+  const [range, setRange] = useState({ from: monthAgo, to: today });
   // The range shown is the one last submitted, not the one being typed.
   const [shown, setShown] = useState(range);
   const [week, setWeek] = useState(lastWeekStart(today));

@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Built into browser code too, so client components (the booking panel) know a demo
+  // site's bookings are confirmed without payment. Set at build time (frontend/Dockerfile).
+  env: { DEMO_MODE: process.env.DEMO_MODE === "true" ? "true" : "false" },
   // Django URLs end in "/". Next's default would redirect them to the slash-less form.
   skipTrailingSlashRedirect: true,
   turbopack: {

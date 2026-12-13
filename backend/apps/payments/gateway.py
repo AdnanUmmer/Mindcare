@@ -26,6 +26,11 @@ class GatewayError(Exception):
 
 
 def verify_checkout_signature(order_id: str, payment_id: str, signature: str) -> bool:
+    if settings.MINDCARE_DEMO_PAYMENTS:
+        from .demo_gateway import DEMO_SIGNATURE, demo_payment_id
+
+        expected = demo_payment_id(order_id)
+        return bool(expected) and signature == DEMO_SIGNATURE and payment_id == expected
     secret = settings.RAZORPAY_KEY_SECRET
     if not secret or not signature:
         return False
@@ -127,4 +132,8 @@ class RazorpayGateway:
 
 
 def get_gateway() -> Any:
+    if settings.MINDCARE_DEMO_PAYMENTS:
+        from .demo_gateway import DemoGateway
+
+        return DemoGateway()
     return RazorpayGateway()

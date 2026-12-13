@@ -310,6 +310,9 @@ GOOGLE_OAUTH_REDIRECT_URI = env("GOOGLE_OAUTH_REDIRECT_URI", default="")
 
 # Test servers only: allows `manage.py create_demo_accounts`.
 MINDCARE_ALLOW_DEMO_ACCOUNTS = env.bool("MINDCARE_ALLOW_DEMO_ACCOUNTS", default=False)
+# Demo sites only: bookings are "paid" through a stand-in for Razorpay, so the whole flow
+# can be shown without money moving. Refused with live Razorpay keys (prod.py).
+MINDCARE_DEMO_PAYMENTS = env.bool("MINDCARE_DEMO_PAYMENTS", default=False)
 
 # --- DPDP (decisions of 2026-11-28; periods to be confirmed by a lawyer) --------------
 DATA_EXPORT_DAYS = 7  # how long a "copy of my data" download stays available

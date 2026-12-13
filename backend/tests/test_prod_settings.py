@@ -48,3 +48,9 @@ def test_production_refuses_to_start_without_redis() -> None:
     res = _load(REDIS_URL="")
     assert res.returncode != 0
     assert "REDIS_URL is required" in res.stderr
+
+
+def test_demo_payments_are_refused_with_live_razorpay_keys() -> None:
+    res = _load(MINDCARE_DEMO_PAYMENTS="true", RAZORPAY_KEY_ID="rzp_live_ABCDEFGHIJ")
+    assert res.returncode != 0
+    assert "MINDCARE_DEMO_PAYMENTS can't be used with live" in res.stderr

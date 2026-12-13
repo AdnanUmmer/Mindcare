@@ -165,6 +165,21 @@ and create your real admin again (step 5); or keep the database and switch the d
 accounts off with `create_demo_accounts --domain your-domain --remove`. Set
 `MINDCARE_ALLOW_DEMO_ACCOUNTS=false` either way.
 
+### Demo site without payments
+
+To show the site to clients before Razorpay is set up, set `MINDCARE_ALLOW_DEMO_ACCOUNTS=true`,
+`MINDCARE_DEMO_PAYMENTS=true` and `DEMO_MODE=true`, rebuild (`dc up -d --build`), then:
+
+```bash
+dc exec backend python manage.py load_showcase_data
+dc exec backend python manage.py create_demo_accounts --domain your-domain --reset-passwords
+```
+
+Every sample doctor and the demo doctor then take bookings that confirm at once ("Confirm
+booking", no money moves). `--reset-passwords` prints fresh passwords for the demo client,
+doctor and admin each time. Before launch set all three flags to `false`, rebuild, and remove
+the sample data (`load_showcase_data --remove`, `create_demo_accounts --remove`).
+
 ## 8. Launch day
 
 1. Fill in `frontend/lib/company.ts` (legal name, address, support email and phone,

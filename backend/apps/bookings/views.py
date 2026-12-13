@@ -78,6 +78,7 @@ class ClientBookingListView(APIView):
                     "order_id": payment.razorpay_order_id,
                     "amount": payment.amount_paise,
                     "currency": payment.currency,
+                    "demo": settings.MINDCARE_DEMO_PAYMENTS,
                 },
             },
             status=status.HTTP_201_CREATED,

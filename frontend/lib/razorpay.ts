@@ -60,8 +60,18 @@ export function checkoutOptions(
   };
 }
 
+/** What a demo site sends instead of a Razorpay payment (see backend demo_gateway.py). */
+export function demoPayment(checkout: Checkout): RazorpaySuccess {
+  return {
+    razorpay_order_id: checkout.order_id,
+    razorpay_payment_id: checkout.order_id.replace(/^order_demo/, "pay_demo"),
+    razorpay_signature: "0".repeat(64),
+  };
+}
+
 /** Open Checkout. Resolves with Razorpay's response, or null if the client closed it. */
 export async function payWithRazorpay(checkout: Checkout): Promise<RazorpaySuccess | null> {
+  if (checkout.demo) return demoPayment(checkout);
   await loadCheckout();
   const Razorpay = window.Razorpay;
   if (!Razorpay) throw new Error("checkout-unavailable");

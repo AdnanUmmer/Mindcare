@@ -66,4 +66,50 @@ def test_running_twice_skips_existing_accounts(settings: Any) -> None:
     run()
     second = run()
     assert User.objects.count() == 3
-    assert len(re.findall("already exists, skipped", second)) == 3
+    assert len(re.findall("already exists, kept", second)) == 3
+
+
+def test_demo_doctor_can_prescribe_and_take_demo_bookings(settings: Any) -> None:
+    import datetime
+
+    from django.utils import timezone
+
+    from apps.bookings.models import Booking, BookingStatus
+    from apps.catalog.models import CancellationRule, PlatformSettings
+    from apps.clinical.prescriptions import prescriber_problems
+
+    settings.MINDCARE_ALLOW_DEMO_ACCOUNTS = True
+    settings.MINDCARE_DEMO_PAYMENTS = True
+    run()
+    users = {u.role: u for u in User.objects.all()}
+    doctor = users[Role.DOCTOR].doctor_profile
+    assert doctor.practitioner_type == "psychiatrist" and doctor.razorpay_account_id
+    start = timezone.now() - datetime.timedelta(minutes=5)
+    booking = Booking.objects.create(
+        client=users[Role.CLIENT],
+        doctor=doctor,
+        session_type="video",
+        start_at=start,
+        end_at=start + datetime.timedelta(minutes=50),
+        status=BookingStatus.CONFIRMED,
+        fee_paise=59900,
+        commission_bps=1500,
+        platform_settings=PlatformSettings.current(),
+        cancellation_rule=CancellationRule.current(),
+    )
+    assert prescriber_problems(booking) == []
+
+
+def test_reset_passwords_and_upgrade_existing_accounts(settings: Any) -> None:
+    settings.MINDCARE_ALLOW_DEMO_ACCOUNTS = True
+    run()
+    client = User.objects.get(role=Role.CLIENT)
+    client.sex = ""
+    client.save(update_fields=["sex"])
+    output = run(reset_passwords=True)
+    assert User.objects.count() == 3
+    for user in User.objects.all():
+        line = next(line for line in output.splitlines() if user.email in line)
+        assert user.check_password(line.split()[-1])
+    client.refresh_from_db()
+    assert client.sex == "female"

@@ -8,10 +8,11 @@ import { BookPanel } from "@/components/book-panel";
 import { CrisisBanner } from "@/components/crisis";
 import { DoctorPhoto, Rating, Tag, VerifiedBadge } from "@/components/doctor-card";
 import { monthLabel, type PublicReview } from "@/components/doctor-reviews";
-import { Loading, Notice } from "@/components/ui";
+import { addDays, monthOf, SlotCalendar } from "@/components/slot-calendar";
+import { Button, Loading, Notice } from "@/components/ui";
 import { api } from "@/lib/api";
 import { bookingReturnPath, groupByDay } from "@/lib/directory";
-import { formatDateTime, formatTime, istDateKey, rupees } from "@/lib/format";
+import { formatDateTime, istDateKey, rupees } from "@/lib/format";
 import { BODY_LABELS, PRACTITIONER_LABELS } from "@/lib/labels";
 import { useSession } from "@/lib/session";
 import type { PublicDoctor, SessionType } from "@/lib/types";
@@ -19,7 +20,7 @@ import { useCatalog } from "@/lib/use-catalog";
 import { useLoad } from "@/lib/use-load";
 import { useSubmit } from "@/lib/use-submit";
 
-const DAYS_SHOWN = 14;
+const DAYS_SHOWN = 28; // as far ahead as clients can book (scheduling.MAX_DAYS)
 const NO_SLOTS: string[] = [];
 
 export function DoctorProfile() {
@@ -93,28 +94,31 @@ export function DoctorProfile() {
                   ? formatDateTime(doctor.next_available_at)
                   : "Not in the next 4 weeks"}
               </Fact>
+              {doctor.specialties.length > 0 && (
+                <div className="sm:col-span-3">
+                  <Fact label="Can help with">
+                    <div className="flex flex-wrap gap-1.5">
+                      {doctor.specialties.map((s) => (
+                        <Tag key={s} tone="teal">
+                          {catalog.specialtyName(s)}
+                        </Tag>
+                      ))}
+                    </div>
+                  </Fact>
+                </div>
+              )}
             </dl>
-          </section>
-
-          {doctor.specialties.length > 0 && (
-            <section className="rounded-3xl border border-line bg-white p-6 sm:p-8">
-              <h2 className="text-lg font-semibold text-navy-900">Can help with</h2>
-              <div className="mt-3 flex flex-wrap gap-2">
-                {doctor.specialties.map((s) => (
-                  <Tag key={s} tone="teal">
-                    {catalog.specialtyName(s)}
-                  </Tag>
-                ))}
+            {doctor.bio && (
+              <div className="mt-6 border-t border-line pt-6">
+                <h2 className="text-lg font-semibold text-navy-900">
+                  About {doctor.full_name.split(" ").slice(0, 2).join(" ")}
+                </h2>
+                <p className="mt-3 whitespace-pre-line leading-relaxed text-navy-800">
+                  {doctor.bio}
+                </p>
               </div>
-            </section>
-          )}
-
-          {doctor.bio && (
-            <section className="rounded-3xl border border-line bg-white p-6 sm:p-8">
-              <h2 className="text-lg font-semibold text-navy-900">About</h2>
-              <p className="mt-3 whitespace-pre-line leading-relaxed text-navy-800">{doctor.bio}</p>
-            </section>
-          )}
+            )}
+          </section>
 
           <section className="rounded-3xl border border-line bg-white p-6 sm:p-8">
             <h2 className="text-lg font-semibold text-navy-900">What to expect</h2>
@@ -248,35 +252,43 @@ function BookingWidget({ doctor }: { doctor: PublicDoctor }) {
     wantedType && offered.includes(wantedType) ? wantedType : (offered[0] ?? "video"),
   );
 
+  const today = istDateKey(new Date());
+  const lastDay = addDays(today, DAYS_SHOWN - 1);
   const slotFetcher = useCallback(() => {
     const qs = new URLSearchParams({
       session_type: sessionType,
       from: istDateKey(new Date()),
       days: String(DAYS_SHOWN),
     });
-    return api<{ slots: string[] }>(`/doctors/${doctor.id}/slots/?${qs}`).then((r) => r.slots);
+    return api<{ slots: string[]; taken?: string[] }>(`/doctors/${doctor.id}/slots/?${qs}`);
   }, [doctor.id, sessionType]);
   const slotLoad = useLoad(slotFetcher);
-  const slots = slotLoad.error ? NO_SLOTS : slotLoad.data;
+  const slots = slotLoad.error ? NO_SLOTS : (slotLoad.data?.slots ?? null);
+  const taken = slotLoad.data?.taken ?? NO_SLOTS;
   const days = useMemo(() => groupByDay(slots ?? NO_SLOTS), [slots]);
 
   // Picks belong to the slot list they came from, so switching type clears them.
   const [pickedDay, setPickedDay] = useState<{ from: typeof slotFetcher; day: string } | null>(
     null,
   );
-  const [picked, setPicked] = useState<{ from: typeof slotFetcher; at: string } | null>(null);
+  const [selected, setSelected] = useState<{ from: typeof slotFetcher; at: string } | null>(null);
+  const [confirming, setConfirming] = useState<{ from: typeof slotFetcher; at: string } | null>(
+    null,
+  );
+  const [shownMonth, setShownMonth] = useState<string | null>(null);
   // Coming back from sign-in/sign-up: the time picked before is in the URL.
   const returning = params.get("at");
   const chosen =
-    picked?.from === slotFetcher
-      ? picked.at
+    confirming?.from === slotFetcher
+      ? confirming.at
       : returning && slots?.includes(returning) && sessionType === wantedType
         ? returning
         : null;
+  const highlighted = selected?.from === slotFetcher ? selected.at : null;
   const day =
     (pickedDay?.from === slotFetcher ? pickedDay.day : null) ??
     (chosen ? istDateKey(chosen) : (days[0]?.[0] ?? null));
-  const times = days.find(([d]) => d === day)?.[1] ?? [];
+  const month = shownMonth ?? monthOf(day ?? today);
 
   const fee = sessionType === "video" ? doctor.fee_video_paise : doctor.fee_chat_paise;
 
@@ -297,7 +309,7 @@ function BookingWidget({ doctor }: { doctor: PublicDoctor }) {
       </div>
 
       <div className="space-y-5 p-6">
-        {offered.length > 1 && (
+        {offered.length > 1 && !chosen && (
           <div
             role="group"
             aria-label="Session type"
@@ -329,9 +341,13 @@ function BookingWidget({ doctor }: { doctor: PublicDoctor }) {
             signedInClient={me?.role === "client"}
             signedInOther={Boolean(me) && me?.role !== "client"}
             loading={loading}
-            onBack={() => setPicked({ from: slotFetcher, at: "" })}
+            onBack={() => {
+              setConfirming(null);
+              setSelected({ from: slotFetcher, at: chosen });
+            }}
             onTaken={() => {
-              setPicked(null);
+              setConfirming(null);
+              setSelected(null);
               void slotLoad.reload();
             }}
           />
@@ -339,59 +355,39 @@ function BookingWidget({ doctor }: { doctor: PublicDoctor }) {
           <Loading label="Finding open times" />
         ) : days.length === 0 ? (
           <p className="text-sm text-navy-600">
-            No open times in the next two weeks. Please check back soon.
+            No open times in the next four weeks. Please check back soon.
           </p>
         ) : (
           <>
-            <div>
-              <p className="mb-2 text-sm font-semibold text-navy-900">Choose a day</p>
-              <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1">
-                {days.map(([d, list]) => {
-                  const date = new Date(`${d}T12:00:00+05:30`);
-                  const on = d === day;
-                  return (
-                    <button
-                      key={d}
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => setPickedDay({ from: slotFetcher, day: d })}
-                      className={`flex w-16 shrink-0 flex-col items-center rounded-2xl py-2 text-xs ${
-                        on
-                          ? "bg-teal-700 text-white"
-                          : "bg-offwhite text-navy-800 ring-1 ring-line hover:ring-teal-700/50"
-                      }`}
-                    >
-                      <span>
-                        {new Intl.DateTimeFormat("en-IN", {
-                          weekday: "short",
-                          timeZone: "Asia/Kolkata",
-                        }).format(date)}
-                      </span>
-                      <span className="text-lg font-semibold">{d.slice(8)}</span>
-                      <span className={on ? "text-white/80" : "text-navy-600"}>
-                        {list.length} free
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-            <div>
-              <p className="mb-2 text-sm font-semibold text-navy-900">Choose a time (India time)</p>
-              <ul className="grid grid-cols-3 gap-2">
-                {times.map((t) => (
-                  <li key={t}>
-                    <button
-                      type="button"
-                      aria-label={formatDateTime(t)}
-                      onClick={() => setPicked({ from: slotFetcher, at: t })}
-                      className="w-full rounded-xl bg-offwhite py-2 text-sm text-navy-800 ring-1 ring-line hover:bg-teal-100 hover:ring-teal-700"
-                    >
-                      {formatTime(t)}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+            <SlotCalendar
+              free={slots}
+              taken={taken}
+              today={today}
+              lastDay={lastDay}
+              month={month}
+              onMonth={setShownMonth}
+              day={day}
+              onDay={(d) => {
+                setPickedDay({ from: slotFetcher, day: d });
+                setSelected(null);
+              }}
+              chosen={highlighted}
+              onChoose={(at) => setSelected({ from: slotFetcher, at })}
+            />
+            <div className="space-y-2 border-t border-line pt-4">
+              {highlighted && (
+                <p className="text-sm text-navy-800">
+                  {sessionType === "video" ? "Video call" : "Chat"},{" "}
+                  <span className="font-semibold">{formatDateTime(highlighted)}</span>
+                </p>
+              )}
+              <Button
+                className="w-full py-3"
+                disabled={!highlighted}
+                onClick={() => highlighted && setConfirming({ from: slotFetcher, at: highlighted })}
+              >
+                {highlighted ? `Book for ${rupees(fee)}` : "Pick a time to book"}
+              </Button>
             </div>
           </>
         )}

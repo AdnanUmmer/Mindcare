@@ -6,6 +6,7 @@ import { useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { formatDateTime, rupees } from "@/lib/format";
 import { payWithRazorpay } from "@/lib/razorpay";
+import { DEMO_MODE } from "@/lib/site";
 import type { Checkout, ClientBooking, PublicDoctor, SessionType } from "@/lib/types";
 
 import { Button, Notice } from "./ui";
@@ -81,7 +82,9 @@ export function BookPanel({
 
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-semibold text-navy-900">Check and pay</h3>
+      <h3 className="text-lg font-semibold text-navy-900">
+        {DEMO_MODE ? "Check and confirm" : "Check and pay"}
+      </h3>
       <dl className="divide-y divide-line rounded-2xl bg-offwhite px-4 text-sm">
         {[
           ["Doctor", doctor.full_name],
@@ -111,10 +114,12 @@ export function BookPanel({
         </Notice>
       )}
       <Button onClick={start} busy={busy} disabled={Boolean(held)} className="w-full py-3">
-        Pay {rupees(fee)} securely
+        {DEMO_MODE ? "Confirm booking" : `Pay ${rupees(fee)} securely`}
       </Button>
       <p className="text-center text-xs text-navy-600">
-        UPI, cards and netbanking through Razorpay. MindCare never sees your payment details.
+        {DEMO_MODE
+          ? "This is a demo: the booking is confirmed straight away and no money is taken."
+          : "UPI, cards and netbanking through Razorpay. MindCare never sees your payment details."}
       </p>
       <button type="button" onClick={onCancel} className="w-full text-sm text-navy-600 underline">
         Choose another time

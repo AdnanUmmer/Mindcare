@@ -58,3 +58,15 @@ def test_remove_takes_everything_off_the_site(settings: Any) -> None:
     assert set(DoctorProfile.objects.values_list("verification_status", flat=True)) == {
         VerificationStatus.SUSPENDED
     }
+
+
+def test_sample_doctors_take_bookings_only_with_demo_payments(settings: Any) -> None:
+    settings.MINDCARE_ALLOW_DEMO_ACCOUNTS = True
+    settings.MINDCARE_DEMO_PAYMENTS = False
+    run()
+    assert not DoctorProfile.objects.exclude(razorpay_account_id="").exists()
+    # Already loaded: switching demo payments on and re-running opens bookings.
+    settings.MINDCARE_DEMO_PAYMENTS = True
+    assert "take demo bookings" in run()
+    found = APIClient().post(SEARCH, {}, format="json").json()["results"]
+    assert len(found) == 8 and all(d["accepts_bookings"] for d in found)

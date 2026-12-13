@@ -15,3 +15,9 @@ if not _REDIS_URL:
     from django.core.exceptions import ImproperlyConfigured
 
     raise ImproperlyConfigured("REDIS_URL is required in production (chat channel layer).")
+
+# Demo payments must never sit next to real money.
+if MINDCARE_DEMO_PAYMENTS and RAZORPAY_KEY_ID.startswith("rzp_live"):  # noqa: F405
+    from django.core.exceptions import ImproperlyConfigured
+
+    raise ImproperlyConfigured("MINDCARE_DEMO_PAYMENTS can't be used with live Razorpay keys.")

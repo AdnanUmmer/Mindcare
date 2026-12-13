@@ -29,6 +29,7 @@ import type {
 } from "@/lib/types";
 
 import { Documents } from "./documents";
+import { DoctorOverview } from "./overview";
 
 export function Onboarding() {
   return <RequireRole roles={["doctor"]}>{() => <OnboardingInner />}</RequireRole>;
@@ -70,9 +71,10 @@ function OnboardingInner() {
   return (
     <div className="space-y-8">
       <PageTitle
-        title="Your profile"
+        title={status === "approved" ? "Your practice" : "Your profile"}
         intro="Clients see your name, qualification, languages, specialties, fees and bio. They never see your email or phone number."
       />
+      {status === "approved" && <DoctorOverview />}
       <StatusCard profile={profile} />
       <ProfileForm profile={profile} onSaved={setProfile} />
       <Documents

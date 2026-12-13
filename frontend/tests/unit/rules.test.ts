@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { fromDisplay, toDisplay } from "@/app/admin/settings/settings";
+import { addDays, addMonths, dayTimes, monthGrid } from "@/components/slot-calendar";
 import { EMPTY_FILTERS, friendlyWhen, groupByDay, lowestFee, searchBody } from "@/lib/directory";
 import { ALLOWED_BODIES, requiredDocuments } from "@/lib/labels";
 import { actionsFor } from "@/lib/verification";
@@ -112,5 +113,30 @@ describe("admin settings units", () => {
     expect(fromDisplay("percent", "")).toBeNaN();
     expect(fromDisplay("rupees", "-1")).toBeNaN();
     expect(fromDisplay("minutes", "1e3")).toBeNaN();
+  });
+});
+
+describe("slot calendar", () => {
+  it("lays a month out from Monday and pads the last week", () => {
+    const grid = monthGrid("2026-12"); // 1 Dec 2026 is a Tuesday
+    expect(grid.slice(0, 2)).toEqual([null, "2026-12-01"]);
+    expect(grid.length % 7).toBe(0);
+    expect(grid.filter(Boolean)).toHaveLength(31);
+  });
+
+  it("moves across month and year ends", () => {
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addMonths("2026-12", 1)).toBe("2027-01");
+    expect(addMonths("2027-01", -1)).toBe("2026-12");
+  });
+
+  it("merges free and booked times of a day in order", () => {
+    const free = ["2026-12-15T05:30:00Z", "2026-12-15T04:30:00Z", "2026-12-16T04:30:00Z"];
+    const taken = ["2026-12-15T06:30:00Z"];
+    expect(dayTimes("2026-12-15", free, taken)).toEqual([
+      { at: "2026-12-15T04:30:00Z", free: true },
+      { at: "2026-12-15T05:30:00Z", free: true },
+      { at: "2026-12-15T06:30:00Z", free: false },
+    ]);
   });
 });

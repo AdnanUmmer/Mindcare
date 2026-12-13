@@ -17,7 +17,8 @@ In:
 - Doctor profile: name, qualification, registration number and body (RCI or state medical council), specialties, languages, fees, availability, photo, short bio.
 - Client search and filters: language, specialty, gender preference, price, availability.
   - Public website and browsing (decided by Adnan, 2026-11-28): a rich public landing page (how it works, areas of support, featured doctors, safety and privacy, FAQ, crisis help). Anyone can browse doctors, profiles, reviews, prices and open times without an account. Sign-up is asked for only when booking, then the visitor returns to that booking. Doctor list: photo cards with filters in a sidebar and sorting, plus an optional "Help me choose" quiz (area of support, language, budget, video or chat). About, How it works and For doctors pages are not in scope yet.
-  - Demo data with stock photos is for local demos only and must never be loaded on the live site.
+  - Demo site (decided by Adnan, 2026-12-13): until launch, the live site may run as a demo with sample doctors, stock photos and a "Demo site" banner on every page. In demo mode every sample doctor takes bookings, which are confirmed without Razorpay and move no money. Demo mode is refused with live Razorpay keys, and the sample data and demo mode come off before real clients use the site.
+  - Doctor profile page: name, credentials, languages, fees, next free time and areas of support together at the top, the bio below, and on the right a month calendar with the open times for the next 4 weeks. Booked times are shown greyed out and can't be chosen. Picking a time and pressing Book goes straight to confirmation.
 - Pre-booking only, with a 1-hour minimum lead time.
 - Session types: video and chat.
 - Payments via Razorpay. Platform commission on each completed session.

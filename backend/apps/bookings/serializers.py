@@ -108,6 +108,7 @@ class ClientBookingSerializer(_Base):
             "order_id": payment.razorpay_order_id,
             "amount": payment.amount_paise,
             "currency": payment.currency,
+            "demo": settings.MINDCARE_DEMO_PAYMENTS,
         }
 
     def get_doctor(self, b: Booking) -> dict[str, Any]:

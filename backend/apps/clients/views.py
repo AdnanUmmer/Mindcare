@@ -285,7 +285,16 @@ class DoctorSlotsView(APIView):
             return Response({"detail": "Invalid date or number of days."}, status=400)
         start = max(start, timezone.localdate())
         found = scheduling.slots(doctor, session_type, start, days)
-        return Response({"slots": [s.isoformat() for s in found]})
+        # The doctor's working times that are already booked, so the calendar can show
+        # them greyed out. Only times; nothing about who booked them.
+        grid = scheduling.slots(doctor, session_type, start, days, ignore_bookings=True)
+        free = set(found)
+        return Response(
+            {
+                "slots": [s.isoformat() for s in found],
+                "taken": [s.isoformat() for s in grid if s not in free],
+            }
+        )
 
 
 class DoctorPhotoView(APIView):

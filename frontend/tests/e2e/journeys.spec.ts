@@ -262,6 +262,8 @@ test("a visitor browses, picks a time, signs up and lands back on that time", as
   const slot = page.getByRole("button", { name: /12:00\s*pm/i }).first();
   const when = (await slot.getAttribute("aria-label"))!;
   await slot.click();
+  await expect(slot).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: /Book for ₹699/ }).click();
   await expect(page.getByText(/Create a free account to confirm this time/)).toBeVisible();
   await page.getByRole("link", { name: "Create account and continue" }).click();
 
@@ -359,6 +361,7 @@ test("a client books and pays, then cancels free of charge", async ({ page }) =>
     .getByRole("button", { name: /10:00\s*am/i })
     .first()
     .click();
+  await page.getByRole("button", { name: /Book for ₹699/ }).click();
   await expect(page.getByRole("heading", { name: "Check and pay" })).toBeVisible();
   await expect(page.getByText(/Free to cancel more than 24 hours before/)).toBeVisible();
   await page.getByRole("button", { name: /Pay ₹699/ }).click();
@@ -368,12 +371,14 @@ test("a client books and pays, then cancels free of charge", async ({ page }) =>
   await expect(page.getByText(/You're booked/)).toBeVisible();
   await expect(page.getByRole("heading", { name: "Need help right now?" })).toBeVisible();
 
-  // The slot is gone for everyone else.
+  // The slot is shown as booked (greyed out, not clickable) for everyone else.
   await openDoctorProfile(page);
-  await expect(page.getByRole("button", { name: /10:00\s*am/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /10:00\s*am$/i })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /10:00\s*am, booked/i })).toBeDisabled();
 
   await page.getByRole("link", { name: "My sessions" }).click();
-  await page.getByRole("link", { name: /10:00\s*am/i }).click();
+  await expect(page.getByText("Your next session")).toBeVisible();
+  await page.getByRole("link", { name: "Details" }).click();
   await page.getByRole("button", { name: "Cancel this session" }).click();
   await expect(page.getByText("It's free to cancel now. You'll get ₹699 back.")).toBeVisible();
   await page.getByRole("button", { name: "Yes, cancel" }).click();
@@ -386,6 +391,7 @@ test("a client books and pays, then cancels free of charge", async ({ page }) =>
     .getByRole("button", { name: /11:00\s*am/i })
     .first()
     .click();
+  await page.getByRole("button", { name: /Book for ₹699/ }).click();
   await page.getByRole("button", { name: /Pay ₹699/ }).click();
   await expect(page.getByText(/You're booked/)).toBeVisible();
 });
